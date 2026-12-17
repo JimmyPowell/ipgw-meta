@@ -1,9 +1,20 @@
 ---
 plan_id: IPGW-META-1X
-revision: 2026-12-01
+revision: 2026-12-18
 ---
 
 # 认证能力矩阵
+
+## v1.9.5 与 ui-v0.2.0-beta 的证据范围
+
+| 范围 | 已有证据 | 仍需区分的部分 |
+|---|---|---|
+| 单次登录与自助服务 | 下方按版本和网络列出历史现网结果 | 旧版成功不证明同一路径在新提交已复测。遇到被动挑战仍需人工处理 |
+| CLI 前台保活 | `password` / `key` 配合 `env` / 受限 `file`，网络退避、固定目标与禁止换号有自动化覆盖 | Linux SSH 真实断网恢复与跨客户端互斥为 `live_unverified` |
+| UI 与 CLI 同机运行 | [第一阶段 Windows 验收](../operations/2026-12-17-windows-acceptance.md)与[第二阶段 Windows 验收](../operations/2026-12-17-windows-phase2-acceptance.md)记录了具体构建的双向互斥与恢复 | 不外推到其他系统、容器隔离或不同锁目录。首次换号失败的原始原因仍在跟踪 |
+| GUI / WebUI 后台任务 | [代码候选回归](../upgrade/internal-versions.md)覆盖权限、暂停、互斥与重试 | 真实认证、完整历史同步周期与系统唤醒按实测提交单列。新提交未复测项为 `live_unverified` |
+
+[IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 仅用于支持它的网关认证。UI 自动重连和账单自动同步分别授权，均需统一身份认证密码。仅 Windows 桌面版支持使用系统钥匙串执行账单自动同步。
 
 2026-12-02 发布门禁与现网状态对齐：自 2026-11-30 发布流程精简（提交 `79ac51a`）起，历史不可变 Candidate 晋升链与 BHK 辅助门禁文档已归档，现行 CI 与发版步骤以 [发布操作手册](../operations/release.md) 为准。Wi-Fi 能力继续按 SSID 分别记录，且**网关 Terminal QR** 与 **`:8800` 自助服务 QR** 分开记录：
 

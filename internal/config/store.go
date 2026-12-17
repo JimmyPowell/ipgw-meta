@@ -96,6 +96,11 @@ func (s *Store) Save(cfg Config) error {
 }
 
 func (s *Store) Update(update func(*Config) error) error {
+	return s.updateThen(update, nil)
+}
+
+// after runs only after successful publication, while the mutation lock is held.
+func (s *Store) updateThen(update func(*Config) error, after func(Config)) error {
 	if update == nil {
 		return fmt.Errorf("update callback is required")
 	}
@@ -110,7 +115,13 @@ func (s *Store) Update(update func(*Config) error) error {
 		if err := update(&cfg); err != nil {
 			return err
 		}
-		return locked.save(cfg)
+		if err := locked.save(cfg); err != nil {
+			return err
+		}
+		if after != nil {
+			after(cfg)
+		}
+		return nil
 	})
 }
 
@@ -269,13 +280,8 @@ func atomicWrite(path string, data []byte, mode os.FileMode) error {
 // intact and the last-known-good copy usable.
 func atomicWriteFile(path string, data []byte, mode os.FileMode, preserveExisting bool) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create private directory: %w", err)
-	}
-	// This must happen before CreateTemp: a newly-created empty file must never
-	// spend time in a directory that still has broader-than-intended access.
-	if err := restrictPrivateDirectory(dir); err != nil {
-		return fmt.Errorf("restrict private directory permissions: %w", err)
+	if err := preparePrivateWriteDirectory(dir); err != nil {
+		return fmt.Errorf("prepare private directory: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".ipgw-meta-*.tmp")
 	if err != nil {
@@ -367,4 +373,32 @@ func preserveLastKnownGood(path string, mode os.FileMode) error {
 // credential files so they use the same cross-platform replacement rules.
 func WritePrivateFile(path string, data []byte) error {
 	return atomicWrite(path, data, 0o600)
+}
+
+// UpdatePrivateCache serializes a short read-modify-write transaction across
+// processes. Returning nil skips the write. Deleted history must not leave a
+// last-known-good backup, even if the previous file was valid.
+func UpdatePrivateCache(path string, update func([]byte) ([]byte, error)) error {
+	store := &Store{Path: path}
+	return store.withMutationLock(func(locked *lockedStore) error {
+		var data []byte
+		f, err := openVerifiedStoreConfig(locked.path)
+		if err == nil {
+			data, err = io.ReadAll(io.LimitReader(f, maxConfigBytes+1))
+			closeErr := f.Close()
+			if err != nil || closeErr != nil || len(data) > maxConfigBytes {
+				return errors.New("cannot read private cache")
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		next, err := update(data)
+		if err != nil || next == nil {
+			return err
+		}
+		if len(next) > maxConfigBytes {
+			return errors.New("private cache too large")
+		}
+		return locked.replacePrepared(next, false)
+	})
 }

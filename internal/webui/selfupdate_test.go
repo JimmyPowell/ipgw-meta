@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestSelfUpdaterRejectsDockerAndInvalidTag(t *testing.T) {
@@ -82,5 +83,36 @@ func TestSelfUpdateZipExtractVerifyAndInPlaceReplace(t *testing.T) {
 	}
 	if string(got) != "NEW_BINARY_V010_BETA3" {
 		t.Fatalf("unexpected replaced exe content: %q", string(got))
+	}
+}
+
+func TestSelfUpdateMacBundleOrdinaryParent(t *testing.T) {
+	dir := ordinaryInstallDir(t)
+	const binary = "IPGW-Meta.app/Contents/MacOS/ipgw-gui"
+	exe := filepath.Join(dir, binary)
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	if err := zw.AddFS(fstest.MapFS{binary: {Data: []byte("new"), Mode: 0o755}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	archive := filepath.Join(tmp, "update.zip")
+	if err := os.WriteFile(archive, buf.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceMacAppBundle(archive, exe, tmp); err != nil {
+		t.Fatal(err)
+	}
+	if contents, err := os.ReadFile(exe); err != nil || string(contents) != "new" {
+		t.Fatal("bundle was not replaced", err)
 	}
 }

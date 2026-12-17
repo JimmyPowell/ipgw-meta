@@ -1,0 +1,59 @@
+"""Validate packaged release notes without contacting GitHub or creating a tag."""
+
+import re
+import runpy
+import unittest
+from pathlib import Path
+
+renderer = runpy.run_path(str(Path(__file__).with_name("render-ui-notes.py")))
+root = renderer["ROOT"]
+source = (root / "internal/webui/version.go").read_text(encoding="utf-8")
+notes = (root / "web/src/release-notes.md").read_text(encoding="utf-8")
+templates = root / ".github/release-notes"
+template = (templates / "ui-release.md.tmpl").read_text(encoding="utf-8")
+tag = "ui-v" + re.search(r'const historyIntroVersion = "([^"]+)"', source)[1]
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_current_ui(self):
+        result = renderer["render"](tag, source, notes, template)
+        before, body = result.split("<!-- changelog-start -->")
+        body, links = body.split("<!-- changelog-end -->")
+        self.assertFalse(before.strip())
+        self.assertNotIn("__", result)
+        self.assertIn(f"/blob/{tag}/", links)
+        self.assertIn("..." + tag, links)
+        self.assertNotIn("完整变更", body)
+        self.assertLessEqual(len(body), 2000)
+        items = re.findall(r"^- \*\*\S+\*\* (.+)$", notes, re.M)
+        self.assertTrue(4 <= len(items) <= 6)
+        self.assertEqual(re.findall(r"^- (.+)$", body, re.M), items)
+        self.assertIn(notes.strip().splitlines()[-1], body)
+
+    def test_invalid_release_is_rejected(self):
+        for version, text, layout in (
+            ("dev", notes, template),
+            ("ui-v0.0.0", notes, template),
+            (tag, "", template),
+            (tag, notes.replace("内核 `v", "内核 `v9"), template),
+            (tag, notes.replace("- **", "- ", 1), template),
+            (tag, notes, template.replace("<!-- changelog-start -->", "")),
+            (tag, notes, template + "<!-- changelog-end -->"),
+            (tag, notes + "<!-- changelog-end -->", template),
+        ):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                renderer["render"](version, source, text, layout)
+
+    def test_ui_prerelease_ignores_channel_prefix(self):
+        workflow = (root / ".github/workflows/release-gui.yml").read_text(encoding="utf-8")
+        self.assertIn('if [[ "${GITHUB_REF_NAME#ui-v}" == *-* ]]; then', workflow)
+
+    def test_cli_uses_notes_matching_the_tag(self):
+        version = "v1.9.5"
+        body = (templates / f"{version}.md").read_text(encoding="utf-8")
+        self.assertTrue(3 <= len(re.findall(r"^- ", body, re.M)) <= 4)
+        self.assertIn(f"/blob/{version}/", body)
+        self.assertIn("..." + version, body)
+        workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn('--notes-file ".github/release-notes/${GITHUB_REF_NAME}.md"', workflow)
+        self.assertNotIn("--generate-notes", workflow)

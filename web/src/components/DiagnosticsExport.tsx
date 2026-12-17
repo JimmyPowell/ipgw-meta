@@ -63,7 +63,7 @@ export function DiagnosticsExport({
     <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
       <div>
         <div className="font-medium">导出脱敏诊断信息</div>
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-meta text-muted-foreground">
           一键复制版本、运行环境、自动重连状态与最近 30 条脱敏日志用于反馈问题
         </div>
       </div>

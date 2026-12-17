@@ -3,6 +3,7 @@ package webui
 import (
 	"errors"
 	"fmt"
+	"github.com/UnbalancedCat/ipgw-meta/internal/config"
 	"net"
 	"net/http"
 	"net/netip"
@@ -233,15 +234,10 @@ func SaveWebConfig(path string, cfg WebConfig) error {
 		return err
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := config.EnsurePrivateDirectory(dir); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	content := append([]byte(webConfigHeader), raw...)
-	if err := os.WriteFile(tmp, content, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return config.WritePrivateFile(path, append([]byte(webConfigHeader), raw...))
 }
 
 // SecurityPolicy holds the live, concurrency-safe reverse-proxy, origin-allowlist,

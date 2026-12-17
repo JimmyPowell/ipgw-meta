@@ -24,7 +24,7 @@ func (r commandRuntime) runProfile(ctx context.Context, args []string) int {
 		return r.render.failure("profile", passwordArgumentError())
 	}
 	if len(args) == 0 {
-		return r.render.failure("profile", invalidArgument(fmt.Errorf("usage: profile <list|show|add|edit|default|remove|migrate>")))
+		return r.render.failure("profile", invalidArgument(fmt.Errorf("usage: profile <list|show|add|edit|default|remove|migrate|export|import>")))
 	}
 	switch args[0] {
 	case "list":
@@ -60,6 +60,10 @@ func (r commandRuntime) runProfile(ctx context.Context, args []string) int {
 		return r.profileRemove(args[1])
 	case "migrate":
 		return r.runMigrate(args[1:])
+	case "export":
+		return r.exportProfiles(ctx, args[1:])
+	case "import":
+		return r.importProfiles(ctx, args[1:])
 	default:
 		return r.render.failure("profile", invalidArgument(fmt.Errorf("unknown profile command")))
 	}

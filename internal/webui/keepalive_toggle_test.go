@@ -9,7 +9,7 @@ import (
 )
 
 func TestKeepAliveToggleAll(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	state := NewStateStore(dir)
 	broker := NewEventBroker(10)
 	m := NewKeepAliveManager(&fakeGateway{}, &fakeStore{}, broker, DefaultKeepAliveConfig(), state)

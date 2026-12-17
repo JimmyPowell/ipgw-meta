@@ -520,3 +520,12 @@ func (w *desktopWindowController) TrayClose() {
 func (w *desktopWindowController) TrayExpand() error {
 	return application.InvokeSyncWithError(func() error { return w.openMain("full") })
 }
+
+// A hidden webview can report a visible document during silent startup.
+func (w *desktopWindowController) MainWindowVisible() bool {
+	visible := false
+	application.InvokeSync(func() {
+		visible = !w.closing && w.main != nil && w.mode == "full" && w.main.IsVisible() && !w.main.IsMinimised()
+	})
+	return visible
+}

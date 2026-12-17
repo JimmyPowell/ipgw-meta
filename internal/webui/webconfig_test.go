@@ -11,7 +11,7 @@ import (
 )
 
 func TestLoadAndSaveWebConfig(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	path := filepath.Join(dir, "ipgw-web.yaml")
 
 	// First load creates default template on disk.
@@ -57,7 +57,7 @@ func TestLoadAndSaveWebConfig(t *testing.T) {
 
 func TestSecurityPolicyReverseProxyOriginAndClickjacking(t *testing.T) {
 	token := "zspace-test-admin-token-123456"
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	cfgPath := filepath.Join(dir, "ipgw-web.yaml")
 
 	srv, err := NewServer(Options{

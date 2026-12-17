@@ -152,16 +152,16 @@ func TestParseHomeNegativeCases(t *testing.T) {
 
 func TestTrafficAndDurationParsers(t *testing.T) {
 	trafficCases := map[string]int64{
-		"0":       0,
-		"0B":      0,
-		"100 b":   100,
-		"2.5 K":   2500,
-		"1 KiB":   1024,
-		"1.5M":    1500000,
-		"1 MiB":   1048576,
-		"2.25GB":  2250000000,
-		"1 GiB":   1073741824,
-		"1.5 TB":  1500000000000,
+		"0":      0,
+		"0B":     0,
+		"100 b":  100,
+		"2.5 K":  2500,
+		"1 KiB":  1024,
+		"1.5M":   1500000,
+		"1 MiB":  1048576,
+		"2.25GB": 2250000000,
+		"1 GiB":  1073741824,
+		"1.5 TB": 1500000000000,
 	}
 	for input, want := range trafficCases {
 		got, err := parseTrafficBytes(input)
@@ -176,14 +176,14 @@ func TestTrafficAndDurationParsers(t *testing.T) {
 	}
 
 	durationCases := map[string]int64{
-		"0":          0,
-		"3600":       3600,
-		"12:34":      12*60 + 34,
-		"100:05:09":  100*3600 + 5*60 + 9,
+		"0":         0,
+		"3600":      3600,
+		"12:34":     12*60 + 34,
+		"100:05:09": 100*3600 + 5*60 + 9,
 		"1天2小时3分4秒": 86400 + 7200 + 180 + 4,
 		"45分钟":      2700,
 		"90秒":       90,
-		"2h30m15s":   9015,
+		"2h30m15s":  9015,
 	}
 	for input, want := range durationCases {
 		got, err := parseDurationSeconds(input)
@@ -220,5 +220,17 @@ func TestKickHelpers(t *testing.T) {
 	}
 	if err := ParseKickResponse([]byte(`<html>unexpected</html>`)); !errors.Is(err, ErrUnrecognized) {
 		t.Fatalf("ParseKickResponse(unknown) = %v", err)
+	}
+}
+
+func TestCanonicalPackageUnit(t *testing.T) {
+	for input, want := range map[string]string{"12.34G": "GB", "512m": "MB", "1024K": "KB", "1t": "TB", "1BYTE": "B", "1bytes": "B", "1GiB": "GiB", "1": "B"} {
+		data, err := ParseHome([]byte(strings.Replace(syntheticHomeHTML, "12.34G", input, 1)))
+		if err != nil || data.Package.TrafficUnit != want {
+			t.Errorf("%v => %s, %v", input, data.Package.TrafficUnit, err)
+		}
+	}
+	if _, ok := TrafficUnit("X"); ok {
+		t.Fatal("unknown unit accepted")
 	}
 }

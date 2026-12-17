@@ -47,6 +47,18 @@ hash_file() {
     sha256sum "$1" | awk '{print tolower($1)}'
 }
 
+# The installers require the same two-space separator on every host. MSYS
+# sha256sum may mark binary inputs with an asterisk. Hash the original bytes
+# and format the fixed bundle names ourselves rather than using text mode.
+write_checksums() {
+    local file digest
+    for file in "$@"; do
+        digest=$(hash_file "$file")
+        [[ $digest =~ ^[0-9a-f]{64}$ ]] || return 1
+        printf '%s  %s\n' "$digest" "$file"
+    done
+}
+
 size_file() {
     wc -c <"$1" | tr -d '[:space:]'
 }
@@ -156,7 +168,7 @@ EOF
 
     (
         cd "$stage"
-        sha256sum "${entries[@]}" LICENSE launcher-default.yaml bundle-manifest.json >SHA256SUMS
+        write_checksums "${entries[@]}" LICENSE launcher-default.yaml bundle-manifest.json >SHA256SUMS
     )
 
     archive_tmp="$stage/.bundle-output"
@@ -208,7 +220,7 @@ checksums_tmp=$(mktemp "$release_dir/.SHA256SUMS.XXXXXX")
 temporary_files+=("$checksums_tmp")
 (
     cd "$release_dir"
-    sha256sum install.sh install.ps1 "${archives[@]}" >"$checksums_tmp"
+    write_checksums install.sh install.ps1 "${archives[@]}" >"$checksums_tmp"
 )
 publish_file "$checksums_tmp" "$release_dir/SHA256SUMS"
 

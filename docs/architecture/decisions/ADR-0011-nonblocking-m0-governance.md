@@ -17,7 +17,7 @@ M0 已完成真实 fixture 移除、历史重写、全部可达 refs/tag 复扫�
 - Release gate 只要求 M1、M2、M3 各自恰好出现一次且为 `complete`；M0 不参与判定。
 - `docs/upgrade/status.md` 仍必须通过 doccheck 并保留规范的 M0 行。M0 非阻塞不等于允许无效状态文档，也不改变维护者对 GitHub Support 外部事项的跟踪责任。
 - required CI、完整历史与工作树 secret scan、日志/JSON/Observer 泄漏测试、source/main/tag 签名、refs/ruleset、Candidate identity、build-input、artifact digest、attestation、真实网络 evidence、promotion lock 和逐资产复核保持独立 hard gate。任一失败仍 fail closed，不能用本 ADR 绕过。
-- 本决定不授权创建 Candidate、tag、draft、release，不授权校园网、凭据、login/logout 或网络修改；这些动作仍分别受 [`REL-APPROVAL-001`](../../operations/release.md#rel-approval-001高风险动作逐项批准)、Candidate 和 live-gate 规范约束。
+- 本决定不授权创建 Candidate、tag、draft、release，不授权校园网、凭据、login/logout 或网络修改；这些动作仍分别受 [`REL-APPROVAL-001`](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/operations/release.md#rel-approval-001高风险动作逐项批准)、Candidate 和 live-gate 规范约束。
 
 实现必须以单一可测试 gate helper 为 Makefile 的 Candidate、Promotion 与 release 入口提供状态判定，并用合成状态文件覆盖 M0 的 `not_started|in_progress|blocked|complete` 与缺失情况，证明它们不改变结果；同时覆盖 M1/M2/M3 缺失、重复和错误状态，证明其余门禁仍封闭失败。
 

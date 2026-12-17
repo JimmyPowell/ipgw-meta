@@ -2,6 +2,7 @@ package webui
 
 import (
 	"fmt"
+	"github.com/UnbalancedCat/ipgw-meta/internal/config"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -68,10 +69,10 @@ type LogSnapshot struct {
 }
 
 const (
-	defaultLogRingSize    = 500
-	defaultMaxLogBytes    = 5 * 1024 * 1024 // 5 MB per file
-	defaultMaxLogBackups  = 3               // up to 3 rotated files (.1, .2, .3)
-	logFileName           = "ipgw-meta.log"
+	defaultLogRingSize   = 500
+	defaultMaxLogBytes   = 5 * 1024 * 1024 // 5 MB per file
+	defaultMaxLogBackups = 3               // up to 3 rotated files (.1, .2, .3)
+	logFileName          = "ipgw-meta.log"
 )
 
 // LogManager maintains an in-memory ring buffer (always active) and an opt-in
@@ -132,11 +133,22 @@ func (m *LogManager) Level() LogLevel {
 	return m.level
 }
 
+func ensureLogDirectory(dir string) error {
+	if err := config.EnsurePrivateDirectory(filepath.Dir(dir)); err != nil {
+		return err
+	}
+	// Older versions created logs as a child inheriting the private root.
+	if st, err := os.Lstat(dir); err == nil && st.IsDir() && st.Mode()&os.ModeSymlink == 0 {
+		return nil
+	}
+	return config.EnsurePrivateDirectory(dir)
+}
+
 func (m *LogManager) SetRecording(enabled bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if enabled && m.logDir != "" {
-		if err := os.MkdirAll(m.logDir, 0o700); err != nil {
+		if err := ensureLogDirectory(m.logDir); err != nil {
 			return fmt.Errorf("create log directory: %w", err)
 		}
 	}
@@ -261,7 +273,7 @@ func (m *LogManager) appendToFile(entry LogEntry) {
 	if !m.recording || m.logDir == "" {
 		return
 	}
-	if err := os.MkdirAll(m.logDir, 0o700); err != nil {
+	if err := ensureLogDirectory(m.logDir); err != nil {
 		return
 	}
 	line := formatLogLine(entry)

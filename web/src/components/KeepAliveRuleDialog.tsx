@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { Pencil, Plus, X } from "lucide-react";
-import type { KeepAliveRule, NetworkInterface } from "../lib/api";
-import { Button, Card, Checkbox, Input, NumberStepper, Select, type SelectOption } from "./ui";
+import { ruleNeedsGrant } from "../lib/keepalive";
+import { purposeOf } from "../lib/credentials";
+import type { KeepAliveRule, NetworkInterface, ProfileItem } from "../lib/api";
+import { Button, Card, Switch, Input, NumberStepper, Select, type SelectOption } from "./ui";
 
 export function KeepAliveRuleDialog({
   open,
   editingRule,
   interfaces,
-  profileOptions,
+  profileOptions, addPassword,
   defaultProfile,
+  profiles,
+  reason,
   busy,
   onSave,
   onCancel,
@@ -17,23 +21,28 @@ export function KeepAliveRuleDialog({
   editingRule: KeepAliveRule | null;
   interfaces: NetworkInterface[];
   profileOptions: SelectOption[];
+  addPassword: (username: string) => void;
   defaultProfile: string;
+  profiles: ProfileItem[];
+  reason?: string;
   busy: boolean;
-  onSave: (rule: KeepAliveRule) => Promise<void>;
+  onSave: (rule: KeepAliveRule, authorization?: ProfileItem) => Promise<void>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
   const [bindIP, setBindIP] = useState("__default__");
   const [profile, setProfile] = useState("");
   const [intervalSeconds, setIntervalSeconds] = useState(60);
+  const [declared, setDeclared] = useState(false);
   const [autoSwitch, setAutoSwitch] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setDeclared(false);
     if (editingRule) {
       setName(editingRule.name || "");
       setBindIP(editingRule.bind_ip || "__default__");
-      setProfile(editingRule.profile || defaultProfile);
+      setProfile(editingRule.profile || "");
       setIntervalSeconds(editingRule.interval_seconds || 60);
       setAutoSwitch(Boolean(editingRule.auto_switch));
     } else {
@@ -48,6 +57,21 @@ export function KeepAliveRuleDialog({
   if (!open) return null;
 
   const isEdit = editingRule !== null;
+  const source = profiles.find((p) => (profile ? p.name === profile : p.is_default));
+  const target = { profile, bind_ip: bindIP === "__default__" ? "" : bindIP.trim(), auto_switch: autoSwitch };
+  const authorize = ruleNeedsGrant(editingRule, target, reason);
+  const unknown = source && purposeOf(source) === "unknown";
+  const interactive = source?.credential.provider === "keyring" && !source.keyring_sync;
+  const blocked = !source
+    ? "未找到目标配置，请选择有效的账号配置。"
+    : source.credential.provider === "prompt"
+      ? "后台无法手动输入密码，请选择托管统一身份认证密码（CAS）的配置。"
+      : source.purpose_unavailable || !source.binding
+        ? "当前无法确认凭据用途，请检查本机存储。"
+        : purposeOf(source) === "key"
+          ? "自动重连只支持统一身份认证密码（CAS）。请选择其他配置。"
+          : "";
+  const disabled = busy || (authorize && (!!blocked || (!!unknown && !declared)));
 
   const nicOptions: SelectOption[] = [
     { value: "__default__", label: "默认路由（不绑定特定网卡）" },
@@ -62,18 +86,19 @@ export function KeepAliveRuleDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const resolvedBindIP = bindIP === "__default__" ? "" : bindIP.trim();
+    if (disabled) return;
+    const resolvedBindIP = target.bind_ip;
     const rule: KeepAliveRule = {
       id: editingRule?.id || `rule-${Date.now()}`,
       name: name.trim() || (resolvedBindIP ? `网卡 ${resolvedBindIP}` : "默认网卡"),
       enabled: editingRule ? editingRule.enabled : false,
-      profile: profile || defaultProfile,
+      profile,
       bind_ip: resolvedBindIP,
       interval_seconds: intervalSeconds,
       max_backoff_seconds: editingRule?.max_backoff_seconds || 300,
       auto_switch: autoSwitch,
     };
-    await onSave(rule);
+    await onSave(rule, authorize ? source : undefined);
   };
 
   return (
@@ -92,7 +117,7 @@ export function KeepAliveRuleDialog({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 text-xs">
           <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">规则备注</label>
+            <label className="text-meta font-medium text-muted-foreground">规则备注</label>
             <Input
               placeholder="如 宿舍有线 / 实验室 Wi-Fi"
               value={name}
@@ -101,21 +126,23 @@ export function KeepAliveRuleDialog({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">绑定网卡 / 路由</label>
-            <Select
-              value={bindIP}
-              onValueChange={setBindIP}
-              options={nicOptions}
-              className="w-full"
-            />
+            <label className="text-meta font-medium text-muted-foreground">绑定网卡 / 路由</label>
+            <Select value={bindIP} onValueChange={setBindIP} options={nicOptions} className="w-full" />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">目标账号配置（Profile）</label>
+            <label className="text-meta font-medium text-muted-foreground">目标账号配置（Profile）</label>
             <Select
-              value={profile}
-              onValueChange={setProfile}
-              options={profileOptions}
+              ariaLabel="目标账号配置"
+              value={profile ? "named:" + profile : "default"}
+              onValueChange={(value) => {
+                setProfile(value === "default" ? "" : value.slice(6));
+                setDeclared(false);
+              }}
+              options={[
+                { value: "default", label: "跟随默认配置" },
+                ...profileOptions.map((opt) => ({ ...opt, value: "named:" + opt.value })),
+              ]}
               placeholder="选择目标 Profile"
               disabled={profileOptions.length === 0}
               className="w-full"
@@ -123,7 +150,7 @@ export function KeepAliveRuleDialog({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground">状态检测间隔</label>
+            <label className="text-meta font-medium text-muted-foreground">状态检测间隔</label>
             <NumberStepper
               value={intervalSeconds}
               min={15}
@@ -135,20 +162,50 @@ export function KeepAliveRuleDialog({
           </div>
 
           <div className="pt-1">
-            <Checkbox
-              id="keepalive-dialog-autoswitch"
-              checked={autoSwitch}
-              onCheckedChange={setAutoSwitch}
-              label="检测到其他账号在线时自动注销并切换（默认关闭，防止误踢他人）"
-            />
+            <label className="inline-flex items-center gap-2 text-xs">
+              <Switch
+                ariaLabel="检测到其他账号在线时自动注销并切换（默认关闭，防止误踢他人）"
+                checked={autoSwitch}
+                onCheckedChange={setAutoSwitch}
+              />
+              检测到其他账号在线时自动注销并切换（默认关闭，防止误踢他人）
+            </label>
           </div>
 
+          {(blocked || authorize || interactive) && (
+            <div className="rounded-lg bg-muted/50 p-3 text-xs leading-relaxed space-y-2">
+              {blocked ? (
+                <div role="alert">{blocked}
+                  {source && (purposeOf(source)==="key" || source.credential.provider==="prompt") &&
+                    <button className="inline-action ml-2" type="button" onClick={()=>addPassword(source.username)}>添加同账号密码配置</button>}
+                </div>
+              ) : (
+                <>
+                  {authorize && (
+                    <p>
+                      允许本规则使用「{source?.name}」的统一身份认证密码（CAS）自动重连。
+                      {autoSwitch && "自动换号可能断开原账号和远程连接。"}
+                    </p>
+                  )}
+                  {authorize && unknown && (
+                    <label className="flex items-center gap-2">
+                      <Switch ariaLabel="这是统一身份认证密码（CAS）" checked={declared} onCheckedChange={setDeclared} />
+                      这是统一身份认证密码（CAS），记住本机用途
+                    </label>
+                  )}
+                  {interactive && (
+                    <p>此环境读取钥匙串可能要求解锁。离线时仍可重连，无法静默读取时不会自动断开其他账号。</p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={busy}>
               取消
             </Button>
-            <Button type="submit" size="sm" disabled={busy || profileOptions.length === 0}>
-              {isEdit ? "保存修改" : "添加规则"}
+            <Button type="submit" size="sm" disabled={disabled}>
+              {authorize ? (isEdit ? "授权并保存" : "授权并添加") : "保存修改"}
             </Button>
           </div>
         </form>

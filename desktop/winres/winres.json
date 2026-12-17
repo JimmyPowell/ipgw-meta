@@ -11,7 +11,7 @@
       "0409": {
         "identity": {
           "name": "IPGW-Meta",
-          "version": "0.1.16.0"
+          "version": "__NUMERIC_VERSION__"
         },
         "description": "IPGW-Meta Desktop Client",
         "minimum-os": "win10",
@@ -35,20 +35,20 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "0.1.16.0",
-          "product_version": "0.1.16.0"
+          "file_version": "__NUMERIC_VERSION__",
+          "product_version": "__NUMERIC_VERSION__"
         },
         "info": {
           "0409": {
             "Comments": "NEU Campus Network Authentication Desktop Client",
             "CompanyName": "IPGW-Meta",
             "FileDescription": "IPGW-Meta Desktop Client",
-            "FileVersion": "0.1.16-beta",
+            "FileVersion": "__DISPLAY_VERSION__",
             "InternalName": "ipgw-gui",
             "LegalCopyright": "MIT License",
             "OriginalFilename": "ipgw-gui.exe",
             "ProductName": "IPGW-Meta",
-            "ProductVersion": "0.1.16-beta"
+            "ProductVersion": "__DISPLAY_VERSION__"
           }
         }
       }

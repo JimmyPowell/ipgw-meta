@@ -2,11 +2,13 @@ package webui
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/UnbalancedCat/ipgw-meta/internal/config"
@@ -55,6 +57,7 @@ type Options struct {
 	UIReleasesURL    string
 	OnOpenDashboard  func()
 	OpenPath         func(path string) error
+	OpenHelp         func(string) error
 	OnRequestRestart func()
 	Autostart        AutostartController
 	Window           WindowController
@@ -62,6 +65,12 @@ type Options struct {
 }
 
 type Server struct {
+	bg             *backgroundAuth
+	previewClaimed atomic.Bool
+	introduction   introLease
+	archive        archive
+	history        historyManager
+	trendKey       string
 	opts           Options
 	build          buildMetadata
 	auth           *authManager
@@ -152,6 +161,7 @@ func NewServer(opts Options) (*Server, error) {
 
 	desktopMode := opts.OnOpenDashboard != nil || opts.Autostart != nil || opts.Window != nil
 	s := &Server{
+		trendKey:       rand.Text(),
 		opts:           opts,
 		build:          currentBuildMetadata(opts.Version),
 		auth:           newAuthManager(opts.AdminToken),
@@ -164,6 +174,10 @@ func NewServer(opts Options) (*Server, error) {
 		qr:             NewQRLoginCoordinator(opts.Gateway, broker),
 		sms:            NewSMSLoginCoordinator(opts.Gateway, broker),
 	}
+	s.bg = newBackgroundAuth(s)
+	s.migrateHistoryAuthority()
+	s.keepAlive.bg = s.bg
+	s.keepAlive.initAuthorizations()
 	s.logger.Logf(LogInfo, "webui", "server initialized (version=%s, core=%s, listen=%s)", opts.Version, opts.CoreVersion, opts.ListenAddr)
 	s.handler = s.buildHandler()
 	return s, nil
@@ -204,6 +218,19 @@ func (s *Server) StartAndServe(ctx context.Context) error {
 }
 
 func (s *Server) ServeListener(ctx context.Context, ln net.Listener) error {
+	defer s.closeHistory()
+	watchCtx, cancelWatch := context.WithCancel(ctx)
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		s.watchAuth(watchCtx)
+	}()
+	defer func() {
+		cancelWatch()
+		<-watchDone
+	}()
+	stopHistory := s.serveHistory(ctx)
+	defer stopHistory()
 	s.keepAlive.Start(ctx)
 	defer s.keepAlive.Stop()
 
@@ -246,6 +273,7 @@ func (s *Server) buildHandler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/auth/session", s.handleAuthSessionDelete)
 
 	// Protected API endpoints
+	mux.Handle(historyPrefix, s.requireAuth(http.HandlerFunc(s.handleHistory)))
 	mux.Handle("GET /api/v1/events", s.requireAuth(http.HandlerFunc(s.handleEvents)))
 	mux.Handle("GET /api/v1/activities", s.requireAuth(http.HandlerFunc(s.handleActivities)))
 	mux.Handle("GET /api/v1/status", s.requireAuth(http.HandlerFunc(s.handleStatus)))
@@ -261,6 +289,8 @@ func (s *Server) buildHandler() http.Handler {
 	mux.Handle("POST /api/v1/logout/all", s.requireAuth(http.HandlerFunc(s.handleLogoutAll)))
 
 	mux.Handle("GET /api/v1/profiles", s.requireAuth(http.HandlerFunc(s.handleProfilesList)))
+	mux.Handle("POST /api/v1/profiles/purpose/reset", s.requireAuth(http.HandlerFunc(s.handlePurposeReset)))
+	mux.Handle("POST /api/v1/profiles/purpose", s.requireAuth(http.HandlerFunc(s.handleProfilePurpose)))
 	mux.Handle("POST /api/v1/profiles", s.requireAuth(http.HandlerFunc(s.handleProfilesUpsert)))
 	mux.Handle("DELETE /api/v1/profiles/{name}", s.requireAuth(http.HandlerFunc(s.handleProfilesDelete)))
 	mux.Handle("POST /api/v1/profiles/{name}/default", s.requireAuth(http.HandlerFunc(s.handleProfilesSetDefault)))
@@ -273,12 +303,16 @@ func (s *Server) buildHandler() http.Handler {
 	mux.Handle("POST /api/v1/account/summary", s.requireAuth(http.HandlerFunc(s.handleAccountSummary)))
 	mux.Handle("GET /api/v1/account/usage", s.requireAuth(http.HandlerFunc(s.handleAccountUsage)))
 	mux.Handle("POST /api/v1/account/usage", s.requireAuth(http.HandlerFunc(s.handleAccountUsage)))
+	for _, method := range []string{"GET", "PUT", "DELETE"} {
+		mux.Handle(method+" /api/v1/account/bills/history", s.requireAuth(http.HandlerFunc(s.handleBillHistory)))
+	}
 	mux.Handle("GET /api/v1/account/bills", s.requireAuth(http.HandlerFunc(s.handleAccountBills)))
 	mux.Handle("POST /api/v1/account/bills", s.requireAuth(http.HandlerFunc(s.handleAccountBills)))
 	mux.Handle("GET /api/v1/account/recharges", s.requireAuth(http.HandlerFunc(s.handleAccountRecharges)))
 	mux.Handle("POST /api/v1/account/recharges", s.requireAuth(http.HandlerFunc(s.handleAccountRecharges)))
 	mux.Handle("GET /api/v1/network/interfaces", s.requireAuth(http.HandlerFunc(s.handleNetworkInterfaces)))
 	mux.Handle("POST /api/v1/network/scan", s.requireAuth(http.HandlerFunc(s.handleNetworkScan)))
+	mux.Handle("POST /api/v1/update/preview", s.requireAuth(http.HandlerFunc(s.handleDevPreview)))
 	mux.Handle("GET /api/v1/update/check", s.requireAuth(http.HandlerFunc(s.handleUpdateCheck)))
 	mux.Handle("GET /api/v1/update/changelog", s.requireAuth(http.HandlerFunc(s.handleUpdateChangelog)))
 	mux.Handle("POST /api/v1/update/changelog/seen", s.requireAuth(http.HandlerFunc(s.handleUpdateChangelogSeen)))
@@ -295,6 +329,7 @@ func (s *Server) buildHandler() http.Handler {
 	mux.Handle("POST /api/v1/keepalive/toggle-all", s.requireAuth(http.HandlerFunc(s.handleKeepAliveToggleAll)))
 	mux.Handle("POST /api/v1/keepalive/trigger", s.requireAuth(http.HandlerFunc(s.handleKeepAliveTrigger)))
 	mux.Handle("POST /api/v1/desktop/open-dashboard", s.requireAuth(http.HandlerFunc(s.handleDesktopOpenDashboard)))
+	mux.Handle("POST /api/v1/desktop/open-help", s.requireAuth(http.HandlerFunc(s.handleDesktopOpenHelp)))
 	mux.Handle("POST /api/v1/desktop/open-path", s.requireAuth(http.HandlerFunc(s.handleDesktopOpenPath)))
 	mux.Handle("GET /api/v1/desktop/autostart", s.requireAuth(http.HandlerFunc(s.handleDesktopAutostartGet)))
 	mux.Handle("PUT /api/v1/desktop/autostart", s.requireAuth(http.HandlerFunc(s.handleDesktopAutostartPut)))

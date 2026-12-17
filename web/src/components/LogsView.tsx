@@ -9,7 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { LogLevel, LogSnapshot } from "../lib/api";
-import { formatBytes } from "../lib/utils";
+import { formatFileSize } from "../lib/utils";
 import { Badge, Button, Card, Input, Select } from "./ui";
 
 const LEVEL_STYLES: Record<LogLevel, string> = {
@@ -63,20 +63,20 @@ export function LogsView({
   return (
     <Card className="p-5 flex flex-col gap-4 h-[calc(100vh-5.5rem)] min-h-[420px]">
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <ScrollText className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">运行日志（已脱敏）</h2>
+            <h2 className="text-base font-semibold">运行日志（已脱敏）</h2>
             <Badge tone={recording ? "success" : "neutral"}>
               {recording ? "磁盘记录中" : "仅内存缓冲"}
             </Badge>
             {snapshot && snapshot.file_size_bytes > 0 && (
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {formatBytes(snapshot.file_size_bytes)}
+              <span className="text-meta tabular-nums text-muted-foreground">
+                {formatFileSize(snapshot.file_size_bytes)}
               </span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-note text-muted-foreground">
             内存保留最近 500 条；手动开启磁盘记录后自动按 5 MB × 3 轮转，严禁记录密码/验证码/Ticket
           </p>
         </div>
@@ -166,8 +166,8 @@ export function LogsView({
         </Button>
       </div>
 
-      {/* Monospace log stream (single-line horizontal scroll, no wrapping) */}
-      <div data-no-tab-swipe className="flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 font-mono text-[11px] leading-relaxed">
+      {/* Log stream (single-line horizontal scroll, no wrapping) */}
+      <div data-no-tab-swipe className="flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-note">
         {filtered.length === 0 ? (
           <div className="h-full flex items-center justify-center text-muted-foreground text-xs">
             暂无符合条件的日志记录
@@ -183,7 +183,7 @@ export function LogsView({
                   {new Date(entry.timestamp).toLocaleTimeString()}
                 </span>
                 <span
-                  className={`rounded px-1.5 py-0 text-[10px] font-semibold uppercase shrink-0 ${
+                  className={`rounded px-1.5 py-0 text-[0.6875rem]/4 font-semibold uppercase shrink-0 ${
                     LEVEL_STYLES[entry.level] ?? LEVEL_STYLES.info
                   }`}
                 >

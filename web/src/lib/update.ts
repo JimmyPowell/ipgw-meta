@@ -1,4 +1,12 @@
-import type { DualUpdateCheckResult } from "./api";
+import type { AuthStatus, DualUpdateCheckResult } from "./api";
+
+export function uiVersion(auth: AuthStatus | null) {
+  const isDev = !!auth && /^(?:dev(?:-|$)|$)/.test(auth.version.trim());
+  const versionText = isDev
+    ? [auth.dev_version, "dev", auth.build_revision?.slice(0, 8)].filter(Boolean).join(" · ")
+    : auth?.version ?? "";
+  return { isDev, versionText };
+}
 
 export type UIUpdateState =
   | { kind: "error"; detail: string }

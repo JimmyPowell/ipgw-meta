@@ -5,14 +5,23 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Network traffic uses decimal units, consistent with the CLI and dashboard.
 export function formatBytes(bytes?: number): string {
+  return formatSize(bytes, 1000);
+}
+
+export function formatFileSize(bytes?: number): string {
+  return formatSize(bytes, 1024);
+}
+
+function formatSize(bytes: number | undefined, base: number): string {
   if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return "--";
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < base) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
+  let value = bytes / base;
   let idx = 0;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
+  while (value >= base && idx < units.length - 1) {
+    value /= base;
     idx++;
   }
   return `${value.toFixed(value >= 100 ? 1 : 2)} ${units[idx]}`;

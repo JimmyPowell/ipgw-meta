@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -8,7 +9,7 @@ import (
 )
 
 func TestTrayModeOverrideAndHostChanges(t *testing.T) {
-	store := webui.NewStateStore(t.TempDir())
+	store := webui.NewStateStore(filepath.Join(t.TempDir(), "config"))
 	var transitions []bool
 	c := &desktopTrayModeController{onEffectiveChange: func(compatible bool) {
 		transitions = append(transitions, compatible)

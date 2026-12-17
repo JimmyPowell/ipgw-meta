@@ -58,6 +58,8 @@ status、activation 和 logout 必须使用 HTTPS；禁止 `InsecureSkipVerify`�
 
 公网可访问、任意账号已在线、HTTP 2xx 或页面含“成功”字符串都不是充分条件。同账号在线返回 `AlreadyOnline` 且不得读取凭据；异账号默认返回 `session_conflict`。只有显式 switch 才能先注销，注销响应和离线复核任一步失败都必须中止。
 
+v1.9 前台保活每轮直接复用 `Login` 的幂等预检。检查结果只接受 `already_online` 或已验证的 `logged_in`，最终状态必须在线且精确匹配启动时的目标。强制拒绝自动换号。`doctor --probe` 只报告网关可达性与会话状态，不能证明目标账号认证成功。
+
 ## PROTO-LOGOUT-001：幂等注销
 
 Logout 在原本离线时返回成功结果 `AlreadyOffline`；在线时必须检查 HTTPS 响应、网关业务结果并复核离线状态。不得仅因请求发出或返回 2xx 宣告成功。

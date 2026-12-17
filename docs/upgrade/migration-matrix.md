@@ -87,6 +87,12 @@ revision: 2026-12-11
 - `logout --all` 按本机可用 IPv4 去重并聚合注销结果，JSON/非交互调用须提供 `--yes`。`logo` 提供三种字符画风格与纯文本降级。见 [CLI 参考](../reference/cli.md)。
 - CLI、WebUI 和桌面端共用应用层的出口绑定、换号与逐出口注销操作。各入口按各自的错误处理规则聚合本机批量注销结果。Profile 凭据与配置提交共用事务逻辑，自动重连规则可明确选择默认路由和禁止换号。见 [WebUI 与桌面端参考](../reference/webui.md)。
 
+## v1.9 前台保活、跨机迁移与分阶段诊断
+
+- `keepalive run` 和 Linux 用户服务模板见 [ADR-0033](../architecture/decisions/ADR-0033-foreground-keepalive.md)。同机 UI 后端随独立版本线接入出口锁。
+- `profile export/import` 使用[独立交换文件](../operations/config-migration.md#profile-transfer)，原有 `profile migrate` 仍用于历史配置。
+- `doctor --probe` 复用单次状态请求，配合 [TUN 排障 FAQ](../runbooks/tun-troubleshooting.md)。未探测 CAS 和自助服务。
+
 ## 明确不迁移
 
 - HTTP 凭据/ticket 传输、TLS 跳过、自动不安全降级。

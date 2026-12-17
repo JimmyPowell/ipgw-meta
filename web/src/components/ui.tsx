@@ -1,8 +1,12 @@
 import React from "react";
 import * as RadixSelect from "@radix-ui/react-select";
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
-import { AlertCircle, Check, CheckCircle2, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { cn } from "../lib/utils";
+
+export function DisclosureChevron() {
+  return <ChevronRight size={15} className="disclosure-chevron" aria-hidden />;
+}
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
@@ -35,8 +39,8 @@ export function Button({
     destructive: "bg-destructive text-destructive-foreground hover:opacity-90",
   };
   const sizes: Record<NonNullable<ButtonProps["size"]>, string> = {
-    sm: "h-8 px-3 text-xs rounded-lg",
-    md: "h-9 px-4 text-sm rounded-lg",
+    sm: "h-8 px-3 text-xs/4.5 rounded-lg",
+    md: "h-9 px-4 text-sm/5.5 rounded-lg",
     icon: "h-8 w-8 rounded-lg justify-center",
   };
   return (
@@ -114,7 +118,10 @@ export function Checkbox({
   );
 }
 
+export const DialogHost=React.createContext<HTMLElement|null>(null)
+
 export interface SelectOption {
+  disabled?: boolean;
   value: string;
   label: string;
   description?: string;
@@ -124,6 +131,7 @@ export function Select({
   value,
   onValueChange,
   options,
+  ariaLabel,
   placeholder = "请选择…",
   className,
   disabled,
@@ -131,15 +139,16 @@ export function Select({
   value: string;
   onValueChange: (val: string) => void;
   options: SelectOption[];
+  ariaLabel?: string;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
 }) {
   return (
-    <RadixSelect.Root value={value || undefined} onValueChange={onValueChange} disabled={disabled}>
-      <RadixSelect.Trigger
+    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
+      <RadixSelect.Trigger aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted/40 focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-50 cursor-pointer",
+          "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground shadow-2xs transition-colors enabled:hover:bg-muted/40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-50 cursor-pointer",
           className
         )}
       >
@@ -149,18 +158,19 @@ export function Select({
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
 
-      <RadixSelect.Portal>
+      <RadixSelect.Portal container={React.useContext(DialogHost)}>
         <RadixSelect.Content
           position="popper"
           sideOffset={6}
-          className="z-50 min-w-[var(--radix-select-trigger-width)] max-h-64 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
+          className="z-[160] max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] max-h-64 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((opt) => (
               <RadixSelect.Item
                 key={opt.value}
                 value={opt.value}
-                className="relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-xs outline-none transition-colors data-[highlighted]:bg-muted data-[state=checked]:font-medium"
+                disabled={opt.disabled}
+                className="relative data-[disabled]:opacity-45 data-[disabled]:cursor-not-allowed flex w-full cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-xs outline-none transition-colors data-[highlighted]:bg-muted data-[state=checked]:font-medium"
               >
                 <span className="absolute left-2.5 flex h-3.5 w-3.5 items-center justify-center text-primary">
                   <RadixSelect.ItemIndicator>
@@ -170,7 +180,7 @@ export function Select({
                 <div className="flex flex-col">
                   <RadixSelect.ItemText>{opt.label}</RadixSelect.ItemText>
                   {opt.description && (
-                    <span className="text-[10px] text-muted-foreground">{opt.description}</span>
+                    <span className="text-meta text-muted-foreground">{opt.description}</span>
                   )}
                 </div>
               </RadixSelect.Item>
@@ -209,7 +219,7 @@ export function NumberStepper({
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <div className="flex flex-1 items-center justify-center gap-1 px-2">
+      <div className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2">
         <input
           type="number"
           min={min}
@@ -220,9 +230,9 @@ export function NumberStepper({
             if (!Number.isNaN(parsed)) onChange(parsed);
           }}
           onBlur={() => onChange(clamp(value))}
-          className="w-16 bg-transparent text-center font-mono text-sm font-medium text-foreground focus:outline-none"
+          className="w-16 min-w-0 bg-transparent text-center tabular-nums text-sm font-medium text-foreground focus:outline-none"
         />
-        {unit && <span className="text-xs text-muted-foreground select-none">{unit}</span>}
+        {unit && <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground select-none">{unit}</span>}
       </div>
       <button
         type="button"
@@ -269,7 +279,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25",
+        "h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-50 disabled:cursor-not-allowed",
         className
       )}
       {...props}
@@ -277,11 +287,17 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   );
 }
 
+export type ToastMessage = {
+  tone: "info" | "error";
+  text: string;
+  action?: { label: string; run: () => void };
+};
+
 export function ToastBanner({
   toast,
   onClose,
 }: {
-  toast: { tone: "info" | "error"; text: string } | null;
+  toast: ToastMessage | null;
   onClose: () => void;
 }) {
   if (!toast) return null;
@@ -301,7 +317,13 @@ export function ToastBanner({
         ) : (
           <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
         )}
-        <span className="flex-1 leading-relaxed break-words">{toast.text}</span>
+        <span role={isError ? "alert" : "status"} className="flex-1 leading-relaxed break-words">{toast.text}</span>
+        {toast.action && (
+          <button type="button" className="shrink-0 inline-action"
+            onClick={() => { onClose(); toast.action?.run(); }}>
+            {toast.action.label}
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}
@@ -321,7 +343,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = "确认",
   destructive = false,
-  dontAskAgainLabel,
+  dontAskAgainLabel, successors,
   onConfirm,
   onCancel,
 }: {
@@ -331,13 +353,15 @@ export function ConfirmDialog({
   confirmLabel?: string;
   destructive?: boolean;
   dontAskAgainLabel?: string;
-  onConfirm: (dontAskAgain?: boolean) => void;
+  successors?: string[];
+  onConfirm: (dontAskAgain?: boolean, successor?: string) => void;
   onCancel: () => void;
 }) {
+  const [successor,setSuccessor] = React.useState("");
   const [dontAskAgain, setDontAskAgain] = React.useState(false);
 
   React.useEffect(() => {
-    if (!open) setDontAskAgain(false);
+    if (!open) {setDontAskAgain(false);setSuccessor("");}
   }, [open]);
 
   if (!open) return null;
@@ -347,8 +371,13 @@ export function ConfirmDialog({
         <div className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
         <div className="space-y-1">
           <h3 className="text-sm font-semibold">{title}</h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
+          <p className="text-note text-muted-foreground leading-relaxed">{description}</p>
         </div>
+        {!!successors?.length && <div className="space-y-1 text-xs">删除后的默认配置
+          <Select className="w-full" ariaLabel="接替默认配置" value={successor || "#none"}
+            onValueChange={v=>setSuccessor(v==="#none"?"":v)}
+            options={[{value:"#none",label:"暂不设置"},...successors.map(value=>({value,label:value}))]}/>
+        </div>}
         {dontAskAgainLabel && (
           <div className="pt-0.5">
             <Checkbox
@@ -366,77 +395,11 @@ export function ConfirmDialog({
           <Button
             variant={destructive ? "destructive" : "primary"}
             size="sm"
-            onClick={() => onConfirm(dontAskAgain)}
+            onClick={() => onConfirm(dontAskAgain,successor)}
           >
             {confirmLabel}
           </Button>
         </div>
-      </Card>
-    </div>
-  );
-}
-
-export function PasswordPromptDialog({
-  open,
-  profileName,
-  username,
-  purpose,
-  onSubmit,
-  onCancel,
-}: {
-  open: boolean;
-  profileName: string;
-  username?: string;
-  purpose: string;
-  onSubmit: (password: string) => void;
-  onCancel: () => void;
-}) {
-  const [pw, setPw] = React.useState("");
-
-  React.useEffect(() => {
-    if (!open) setPw("");
-  }, [open]);
-
-  if (!open) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
-      <Card className="w-full sm:max-w-sm rounded-t-2xl rounded-b-none sm:rounded-xl p-5 safe-bottom-sheet sm:pb-5 max-h-[88dvh] overflow-y-auto space-y-4">
-        <div className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold">输入一次性密码</h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            配置 <span className="font-mono font-medium text-foreground">{profileName}</span>
-            {username ? ` (${username})` : ""} 使用 <span className="font-mono">prompt</span> 凭据模式，需要临时输入密码以执行「{purpose}」。密码仅在本次请求内存中传递，绝不保存。
-          </p>
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!pw) return;
-            const val = pw;
-            setPw("");
-            onSubmit(val);
-          }}
-          className="space-y-3"
-        >
-          <Input
-            type="password"
-            placeholder="校园网密码 / 网关密钥"
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
-            autoFocus
-            required
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-              取消
-            </Button>
-            <Button type="submit" size="sm" disabled={!pw}>
-              确认继续
-            </Button>
-          </div>
-        </form>
       </Card>
     </div>
   );

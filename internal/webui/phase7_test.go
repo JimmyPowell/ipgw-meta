@@ -193,7 +193,7 @@ func TestHandleLogoutAllPerInterfaceAndFallback(t *testing.T) {
 }
 
 func TestPreferencesConfirmBeforeLogoutDefaultAndPersist(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	// Legacy state file without confirm_before_logout should default to true.
 	legacyJSON := `{"preferences":{"silent_start":false,"close_to_tray":true,"default_qr_provider":"neu"}}`
 	if err := os.WriteFile(filepath.Join(dir, "webui-state.json"), []byte(legacyJSON), 0o600); err != nil {
@@ -266,7 +266,7 @@ func TestChangelogFreshInstallUpgradeAndMarkSeen(t *testing.T) {
 	}
 	t.Cleanup(func() { fetchUIChangelogFn = origFetch })
 
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	// 1. Fresh install on ui-v0.1.6-beta should silently record last_seen_version and NOT prompt.
 	srv1, err := NewServer(Options{
 		ListenAddr:    "127.0.0.1:0",
@@ -397,7 +397,7 @@ func TestProfileEditPreservesReferenceWithoutSecretAndKeepAliveRuleEdit(t *testi
 		ListenAddr:    "127.0.0.1:0",
 		Gateway:       &fakeGateway{},
 		Store:         store,
-		ConfigBaseDir: t.TempDir(),
+		ConfigBaseDir: privateTestDir(t),
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

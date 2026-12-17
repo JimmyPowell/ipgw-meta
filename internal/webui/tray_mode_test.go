@@ -31,7 +31,7 @@ func (c testTrayModeController) SetMode(mode TrayMode) (TrayModeStatus, error) {
 }
 
 func TestDesktopTrayModeAPIAndBackup(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	state := NewStateStore(dir)
 	opts := Options{Gateway: &fakeGateway{}, Store: newFakeStore(), StateStore: state}
 	server, err := NewServer(opts)
@@ -92,7 +92,7 @@ func TestDesktopTrayModeAPIAndBackup(t *testing.T) {
 }
 
 func TestDesktopTrayModeStateWriteFailure(t *testing.T) {
-	blockedDir := filepath.Join(t.TempDir(), "not-a-directory")
+	blockedDir := filepath.Join(privateTestDir(t), "not-a-directory")
 	if err := os.WriteFile(blockedDir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -215,7 +215,17 @@ func extractPackageInfo(document *goquery.Document) (PackageInfo, error) {
 		return PackageInfo{}, ErrUnrecognized
 	}
 
+	parts := trafficValueRE.FindStringSubmatch(strings.ReplaceAll(strings.TrimSpace(trafficText), ",", ""))
+	if len(parts) != 3 {
+		return PackageInfo{}, ErrUnrecognized
+	}
+	_, fraction, _ := strings.Cut(parts[1], ".")
+	unit, ok := TrafficUnit(parts[2])
+	if !ok {
+		return PackageInfo{}, ErrUnrecognized
+	}
 	return PackageInfo{
+		TrafficUnit: unit, TrafficDecimals: len(fraction),
 		UsedTrafficBytes:    trafficBytes,
 		UsedDurationSeconds: durationSeconds,
 		PackageCostMinor:    costMinor,
@@ -286,6 +296,19 @@ func extractOnlineDevices(document *goquery.Document) ([]OnlineDevice, error) {
 	return devices, nil
 }
 
+// TrafficUnit returns the canonical display label without scaling a byte count.
+func TrafficUnit(raw string) (string, bool) {
+	switch u := strings.ToLower(raw); u {
+	case "", "b", "byte", "bytes":
+		return "B", true
+	case "k", "kb", "m", "mb", "g", "gb", "t", "tb":
+		return strings.ToUpper(u[:1]) + "B", true
+	case "kib", "mib", "gib", "tib":
+		return strings.ToUpper(u[:1]) + "iB", true
+	}
+	return "", false
+}
+
 // parseTrafficBytes parses human-formatted traffic quantities (e.g. "12.34G",
 // "512 MB", "1024K", "0B", "1.5 GiB") into integer bytes without float drift.
 func parseTrafficBytes(raw string) (int64, error) {
@@ -299,24 +322,25 @@ func parseTrafficBytes(raw string) (int64, error) {
 		return 0, ErrUnrecognized
 	}
 	var multiplier int64
-	switch strings.ToLower(matches[2]) {
-	case "", "b", "byte", "bytes":
+	unit, _ := TrafficUnit(matches[2])
+	switch unit {
+	case "B":
 		multiplier = 1
-	case "k", "kb":
+	case "KB":
 		multiplier = 1000
-	case "kib":
+	case "KiB":
 		multiplier = 1024
-	case "m", "mb":
+	case "MB":
 		multiplier = 1000 * 1000
-	case "mib":
+	case "MiB":
 		multiplier = 1024 * 1024
-	case "g", "gb":
+	case "GB":
 		multiplier = 1000 * 1000 * 1000
-	case "gib":
+	case "GiB":
 		multiplier = 1024 * 1024 * 1024
-	case "t", "tb":
+	case "TB":
 		multiplier = 1000 * 1000 * 1000 * 1000
-	case "tib":
+	case "TiB":
 		multiplier = 1024 * 1024 * 1024 * 1024
 	default:
 		return 0, ErrUnrecognized

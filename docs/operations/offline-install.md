@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-12-11
+revision: 2026-12-18
 ---
 
 # 离线安装规范
@@ -9,7 +9,7 @@ revision: 2026-12-11
 
 ## 选包与安装
 
-在可联网的设备上，从同一 [CLI Release](https://github.com/UnbalancedCat/ipgw-meta/releases/latest) 下载安装脚本、顶层 `SHA256SUMS`，以及与目标系统和 CPU 匹配的归档。将这三个文件一起复制到离线设备。下面示例以 `v1.8.2` 为目标。使用其他正式版时，将 `--version` 或 `-Version` 改为所下载批次的实际标签。
+在可联网的设备上，从同一 [CLI Release](https://github.com/UnbalancedCat/ipgw-meta/releases/latest) 下载安装脚本、顶层 `SHA256SUMS`，以及与目标系统和 CPU 匹配的归档。将这三个文件一起复制到离线设备。下面示例以 `v1.9.5` 为目标，先确认该标签的安装包可用。使用其他正式版时，将 `--version` 或 `-Version` 改为所下载批次的实际标签。
 
 | 系统 | 归档 |
 |---|---|
@@ -26,7 +26,7 @@ bundle_dir="$HOME/Downloads/ipgw-offline"
 archive=ipgw-meta-linux-amd64.tar.gz
 sha256=$(awk -v archive="$archive" '$2 == archive || $2 == "*" archive {print $1}' "$bundle_dir/SHA256SUMS")
 bash "$bundle_dir/install.sh" --bundle "$bundle_dir/$archive" --bundle-sha256 "$sha256" \
-  --version v1.8.2 --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
+  --version v1.9.5 --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
 ```
 
 安装位置必须对执行安装器的用户可写。使用默认系统路径 `/usr/local/lib/ipgw-meta` 与 `/usr/local/bin` 时，以 `sudo bash` 执行脚本并省略两个目录参数。Unix 安装器仅提示缺少的 `PATH` 条目。个人安装后可在 shell 启动文件中添加 `export PATH="$HOME/.local/bin:$PATH"`。
@@ -40,20 +40,30 @@ $bundleDir = Join-Path $env:LOCALAPPDATA 'ipgw-offline'
 $archive = 'ipgw-meta-windows-amd64.zip'
 $pattern = '^([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($archive) + '$'
 $sha256 = (Select-String -LiteralPath (Join-Path $bundleDir 'SHA256SUMS') -Pattern $pattern -CaseSensitive).Matches.Groups[1].Value
-& (Join-Path $bundleDir 'install.ps1') -BundlePath (Join-Path $bundleDir $archive) -BundleSha256 $sha256 -Version v1.8.2
+& (Join-Path $bundleDir 'install.ps1') -BundlePath (Join-Path $bundleDir $archive) -BundleSha256 $sha256 -Version v1.9.5
 ```
 
-归档、临时目录和安装目录须位于本地固定磁盘，且路径上不能有 junction 或其他 reparse point。自定义 `-InstallRoot` 与 `-BinDir` 须位于同一卷。下载的 `.ps1` 若被 PowerShell 执行策略阻止，见 [README 的 Windows 安装说明](../../README.md#一键安装与卸载-cli)。
+归档、临时目录和安装目录须位于本地固定磁盘，且路径上不能有 junction 或其他 reparse point。自定义 `-InstallRoot` 与 `-BinDir` 须位于同一卷。用 `Get-ExecutionPolicy -List` 查看 PowerShell 脚本策略。若下载的 `.ps1` 被阻止，请核对来源和 SHA-256，遵循本机策略或联系管理员。不要关闭系统防护。
 
 ## 旧版 Windows 安装迁移与恢复
 
-`v1.5.0` 至 `v1.8.1` 的内置自更新可能只替换 PATH 中的 CLI 文件，导致它们与安装目录里的 `active` 不一致。在 `v1.8.2` 发布后，使用同一批次的正式版安装脚本和归档，按原来的安装路径覆盖安装一次。在线用户可使用 README 的 PowerShell 安装命令。离线用户可照上面的步骤执行。当前 CLI 已显示目标版本时，覆盖安装仍可以恢复受管状态。验收可用 `ipgw -V`、`ipgw-meta -V` 与 `ipgw-legacy -V` 核对三个入口。
+`v1.5.0` 至 `v1.8.1` 的内置自更新可能只替换 PATH 中的 CLI 文件，导致它们与安装目录里的 `active` 不一致。使用 `v1.8.2` 或更新版本同一批次的正式版安装脚本和归档，按原来的安装路径覆盖安装一次。在线用户可使用 README 的 PowerShell 安装命令。离线用户可照上面的步骤执行。当前 CLI 已显示目标版本时，覆盖安装仍可以恢复受管状态。验收可用 `ipgw -V`、`ipgw-meta -V` 与 `ipgw-legacy -V` 核对三个入口。
 
 安装器验证现有 `active` 和入口的归属。可接受的入口为当前受管版本、已校验的目标归档，或与八个历史正式版的官方 Windows x64 / ARM64 同名文件大小和 SHA-256 匹配的文件。有效受管安装也能补回缺失的入口。未知文件、异常链接或损坏的受管版本需要先核对安装路径和文件归属，脚本会保留冲突文件。迁移会保留现有 launcher 配置、账号配置和凭据。
 
 ## 卸载 CLI
 
 `install.sh --uninstall` 与 `install.ps1 -Uninstall` 在拿到脚本后可以离线执行。卸载仅移除能够确认属于 CLI 的入口和版本文件，空的安装目录随之清理。同目录 GUI、未受管文件、用户配置（`config.yaml` / `launcher.yaml`）和系统凭据库会保留。Windows 仅清理有记录证明由 CLI 安装器添加、且目录不再有共享用途的用户 `PATH` 条目。自定义安装须传入原来的 `--install-root` / `--bin-dir`（或 `-InstallRoot` / `-BinDir`）。
+
+以下示例对应上面的当前用户安装。请在存放已校验脚本的目录中执行。系统级 Unix 安装使用原脚本的默认路径和对应安装权限。
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+```bash
+bash ./install.sh --uninstall --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
+```
 
 ## REL-INSTALL-001：离线 acquisition
 

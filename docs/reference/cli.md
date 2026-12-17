@@ -1,9 +1,21 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-08-28-r2
+revision: 2026-12-18
 ---
 
 # CLI 参考
+
+本文以 `v1.9.5` 为准。首次使用可先执行 `ipgw-meta status` 查询网关，或用 `ipgw-meta doctor` 做离线检查。`doctor --probe` 只增加一次匿名网关检查，不验证凭据。
+
+| 场景 | 命令 | 使用前确认 |
+|---|---|---|
+| 在终端扫码登录 | `ipgw-meta login --profile campus --method qr` | 已配置学号或工号，按需指定 `--qr-provider neu` 或 `wechat` |
+| 使用网关密钥 | `ipgw-meta login --profile campus --method key` | 该配置引用的是 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/)，不能用它查询自助服务 |
+| 查询套餐 | `ipgw-meta account --profile campus` | 默认使用[统一身份认证密码](https://pass.neu.edu.cn/tpass/pwd) |
+| 在 SSH 中保活 | `ipgw-meta keepalive run --profile server --method password` | 已通过环境变量或受限文件配置 CAS 密码，见[无人值守手册](../runbooks/headless-auth.md) |
+| 换机 | `ipgw-meta profile import profiles.json` | 默认只预览，[重新绑定凭据后再提交](../operations/config-migration.md#profile-transfer) |
+
+命令中的 `campus` 和 `server` 是示例配置名。账号配置不自动识别凭据类型，运行前请确认所选方法。
 
 ## CLI-BINARY-001：三个入口
 
@@ -49,6 +61,11 @@ ipgw-meta
     default NAME
     remove NAME
     migrate [-y|--yes] [--credential PROFILE=PROVIDER]
+    export FILE (--profile NAME | --all)
+    import FILE [--skip-existing] [--credential NAME=PROVIDER]... [-y|--yes]
+  keepalive
+    run -m|--method key|password [--interval SECONDS]
+    systemd -m|--method key|password [--interval SECONDS]
   doctor [--probe]
   logo [-s|--style pixel|shade|ascii|all]
   update [--check] [-y|--yes]
@@ -69,7 +86,7 @@ ipgw-meta
 
 `ipgw update` 对受管 CLI 安装使用同一发布批次中经过 SHA-256 校验的离线安装器，保留原安装根和命令入口目录。独立解压的安装会在当前目录更新三个入口。`update --check` 只检查发布版本。遇到旧版 Windows 入口冲突，或无法唯一确认旧自定义安装时，使用相同目录参数运行官方安装器。见 [安装迁移与恢复](../operations/offline-install.md#旧版-windows-安装迁移与恢复)。
 
-`doctor [--probe]` 输出脱敏诊断报告（版本、配置、Profile 托管类型与静态就绪度、活跃 IPv4 与绑定检查）。默认纯离线只读且绝不读取明文凭据；仅显式 `--probe` 时发起一次匿名只读 `status` 探测。仅存在 `fail` 项时返回首个失败对应的非零退出码（配置类 `2`、网络类 `3`），`warn` 项仍返回 `0`。
+`doctor [--probe]` 离线检查版本、配置、凭据引用类型与语法、受限文件权限、本机 IPv4 和绑定。它不读取环境变量凭据值、文件内容或钥匙串，也不验证登录能力。显式 `--probe` 复用一次匿名只读网关状态请求，定位 DNS、TCP、TLS、HTTP 或网关解析失败。会话离线也可以通过检查。退出码取第一个失败项（配置 `2`、网络 `3`、协议 `6`），只有警告返回 `0`。参见[网络排障 FAQ](../runbooks/tun-troubleshooting.md)。
 
 `network scan --scope all|bound` 默认 all，保持枚举全部地址后逐项 status 的行为。bound 要求命令中显式有效的 `--bind-ip IPv4`，不能从 profile 补齐；枚举必须恰有一个匹配项，随后仅探测该项。缺失、无匹配、重复匹配、非法 scope 在请求前返回现有 invalid_argument，取消沿用取消分类；不回退到 all。全局 --bind-ip 本身不缩小扫描范围。产品 JSON 仍使用现有 results 数组。
 
@@ -93,8 +110,17 @@ ipgw-meta
 - `ExpectedUsername` 必须来自显式参数或选定 profile，不得从在线状态反推目标账号。
 - 同账号已在线返回成功 `already_online`，且不读取凭据。
 - 异账号在线时，`login --switch` 或 profile 的 `logout-current` 策略允许先注销。否则采用默认 `refuse` 策略并返回退出码 `5`。只有注销及离线复核成功后才继续登录。
+- 换号失败后原会话可能已经断开，请先在同一出口用 `ipgw-meta status` 核对。明确认证拒绝返回 `4`，只有明确的 CAS 凭据拒绝才附 `CAS-CREDENTIALS-001`。响应无法识别返回 `6`，可通过已有 [JSON 字段](json-cli.md) `error.details.protocol_part` 区分注销、CAS、激活或状态解析失败。离线状态和退出码 `6` 均不能证明密码错误。
 - meta 不提供推荐的命令行密码参数。`ipgw-legacy -p` 只为 1.x 兼容保留，并必须警告 shell history 风险。
 - 非 TTY 或 JSON 模式遇到二维码、OTP 或设备验证时不呈现、不轮询，返回 `interaction_required` 和退出码 7。
+
+## CLI-KEEPALIVE-001 前台保活（v1.9）
+
+`ipgw-meta keepalive run --method key|password` 立即检查网关，仅在离线时登录。`-m` 是 `--method` 的短参数。必须选对凭据类型，限 `env` 和受限 `file`，不会尝试交互或回退。省略 `--profile` 时使用启动时的默认项，出口优先级为 `--bind-ip`、Profile 绑定、默认路由。每轮检查固定的账号、凭据引用和有效绑定，配置删除或目标改变退出 `2`。同一引用下的文件可安全轮换，进程环境变量更新需要重启。
+
+每轮最长 25 秒，完成后等待 `--interval` 指定的整数秒（15–3600，默认 60）。可重试网络故障按默认 60、120、240、300 秒退避，之后保持上限，恢复即重置。自定义间隔下上限取 300 秒与间隔的较大值。其他错误停试。同一用户下其他进程占用出口返回 `2`，网关已有异账号返回 `5`。保活始终拒绝换号，忽略 `logout-current`。Ctrl-C 或 SIGTERM 取消在途操作并退出 `130`，不注销。
+
+状态变化与退避间隔变化时向 stderr 输出脱敏提示，`--json` 仅在结束时输出一次结果。Linux `keepalive systemd` 接受相同参数，仅生成用户服务模板，其他系统返回 `unsupported`（2）。见[无头部署手册](../runbooks/headless-auth.md)。
 
 ## CLI-STREAM-001：输出通道
 
@@ -123,6 +149,8 @@ ipgw-meta
 命令实现必须返回错误到统一入口映射退出码；禁止打印错误后返回 `nil`。
 
 ## CLI-PROFILE-001：Profile
+
+v1.9 的 `profile export FILE` 必须指定 `--profile NAME` 或 `--all`。`profile import FILE` 默认预览，显式 `--yes` 才提交。使用 `--skip-existing` 跳过同名项，重复传入 `--credential NAME=env:VAR`、`NAME=file:ABS` 或 `NAME=prompt` 绑定新增项。从 v1.9.4 起，导入导出选项可放在唯一文件的前后或两侧。用 `--` 结束选项时，其后只能有一个文件名。重复或冲突的范围、空值、缺值及重复的同名凭据映射都会被拒绝。即使所有同名项均跳过，提交也会持锁复核源文件、目标配置和挂起的迁移。完整流程见[跨机导入导出](../operations/config-migration.md#profile-transfer)。
 
 profile 是应用层概念，保存 username、可选 bind IP、switch policy、可选默认扫码渠道 `qr_provider`（`neu` 或 `wechat`）与 credential provider 引用，不保存密码。支持的 provider 为 `keyring`、`env`、`file` 和 `prompt`；command provider 不属于 v1。
 
@@ -163,7 +191,7 @@ file provider 的路径应使用绝对路径。迁移命令强制绝对路径；
 `profile edit NAME` 要求至少传入一个修改参数。编辑 username、绑定 IP、切换策略或默认扫码渠道时保留原凭据引用。`--clear-bind-ip` 与 `--clear-qr-provider` 可分别清空对应字段，不可与对应设置参数同时使用。`--default` 同时把该 profile 设为默认。`--switch refuse|logout-current` 只写入后续登录使用的切换策略。
 
 - 切换到 `env` 或 `file` 时必须提供 `--credential-ref`，分别填写环境变量名或凭据文件路径。切换到 `prompt` 时省略引用，原引用会被清空。这些修改只写配置。
-- `--rotate-credential` 只适用于编辑后使用 `keyring` 的 profile。轮换、切换至 `keyring` 或更换 keyring 引用均要求在人类 TTY 隐藏输入新凭据。默认生成新引用，也可显式提供未使用的 `--credential-ref`。新项写入并回读验证后才原子提交配置。若原凭据存于 keyring，提交成功后会尝试清理旧项。切换出 keyring 时旧项仍由用户管理。
+- `--rotate-credential` 只适用于编辑后使用 `keyring` 的 profile。轮换、切换至 `keyring` 或更换 keyring 引用均要求在人类 TTY 隐藏输入新凭据。默认生成新引用，也可显式提供未使用的 `--credential-ref`。新项写入并回读验证后才原子提交配置。若原凭据存于 keyring，提交成功后仅在本配置文件内确认没有其他引用时尝试清理旧项。切换出 keyring 时旧项仍由用户管理。
 
 ### 迁移旧配置
 
@@ -192,3 +220,11 @@ ipgw-meta --json profile migrate --yes \
 映射值是 provider 引用，不是密码。迁移器不读取或设置 env，不创建或写入 credential file；操作者必须通过独立的秘密管理流程准备它们。缺失、重复、未知 profile、相对 file 路径、未解决冲突或配置损坏都会在副作用前失败，并在 JSON 的脱敏 `error.details.migration` 中提供不含秘密的报告。
 
 迁移的事务、备份与幂等规则详见 [`MIG-CONFIG-001`](../operations/config-migration.md#mig-config-001目标布局)。
+
+## 保活退出后的恢复
+
+`keepalive run` 在认证失败时退出。欠费时通过官方渠道充值，需要重连时重新连接网卡，设备数已满时先核对账号并下线不需要的设备。统一认证明确拒绝时检查账号及凭据引用。处理后重新启动保活，生成的用户服务使用 `Restart=no`。出口被占用时，关闭其他客户端的对应规则（包括已暂停的规则）或停止任务。锁不可用时检查配置目录权限和文件系统的文件锁支持。
+
+### v1.9.3 凭据帮助
+
+登录和配置帮助提供[学校 IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/)及[统一身份认证密码找回](https://pass.neu.edu.cn/tpass/pwd)入口，不调用浏览器。IPGW Key 仅用于网关登录，CLI 保活可显式指定 Key。更换钥匙串凭据后，配置写锁内先检查同一配置文件的其他引用。仍有引用则保留原条目。无法判断其他配置文件是否共用。删除配置只移除引用，旧受限文件由用户确认后手动清理。

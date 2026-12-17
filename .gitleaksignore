@@ -1,0 +1,3 @@
+# Reviewed historical false positive. The keepalive parser test uses only
+# a method name, a 15 second interval and an RFC 5737 example address.
+51baeb7aabc688ceab20e108b06e20cd996735e3:internal/cli/keepalive_test.go:generic-api-key:80

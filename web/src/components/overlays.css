@@ -1,0 +1,137 @@
+.ip-sheet {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 18px 60px #0003;
+  overflow: hidden;
+}
+.ip-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ip-sheet::backdrop {
+  background: #0006;
+}
+.ip-sheet-wide {
+  width: min(43rem, calc(100vw - 1.5rem));
+}
+.ip-float {
+  z-index: 150;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  border-radius: 0.8rem;
+  border: 1px solid var(--border);
+  box-shadow:
+    0 8px 32px #0002,
+    0 2px 6px #0001;
+  overscroll-behavior: contain;
+}
+.ip-tip {
+  max-width: min(21rem, calc(100vw - 20px));
+  padding: 0.55rem 0.8rem;
+}
+.ip-menu {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.3rem;
+}
+.ip-menu > button,
+.ip-menu > label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.ip-menu > button:disabled,
+.ip-menu > label:has(:disabled) {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.ip-menu > button:enabled:hover,
+.ip-menu > label:not(:has(:disabled)):hover {
+  background: var(--muted);
+}
+.ip-calendar {
+  width: min(21.5rem, calc(100vw - 32px));
+  padding: 0.8rem;
+  overflow: hidden;
+}
+.ip-calendar button {
+  min-height: 2rem;
+  border-radius: 0.45rem;
+  cursor: pointer;
+}
+.ip-calendar .grid-cols-7 button { aspect-ratio: 1; width: 100%; }
+.ip-calendar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ip-calendar button:enabled:not([aria-pressed="true"]):hover {
+  background: var(--muted);
+}
+.ip-calendar button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.ip-calendar button[data-between="true"] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  border-radius: 0;
+}
+@media (max-width: 600px) {
+  .ip-sheet-wide {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.billing-intro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(16 185 129 / 35%);
+  background: rgb(16 185 129 / 8%);
+  --primary: #047857;
+  --primary-foreground: white;
+}
+.dark .billing-intro {
+  background: rgb(16 185 129 / 10%);
+  --primary: #34d399;
+  --primary-foreground: #022c22;
+}
+.billing-intro > div {
+  flex: 1 1 18rem;
+}
+.billing-intro > button:first-of-type {
+  margin-inline-start: auto;
+}
+
+#history-settings[data-highlight] {
+  box-shadow: 0 0 0 2px rgb(16 185 129 / 70%);
+  background-color: color-mix(in srgb, #10b981 10%, var(--card));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #history-settings {
+    transition: background-color 200ms, box-shadow 200ms;
+  }
+}

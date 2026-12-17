@@ -6,7 +6,8 @@
 - **镜像源**：
   - Docker Hub：`unbalancedcat/ipgw-meta`
   - GHCR：`ghcr.io/unbalancedcat/ipgw-meta/ipgw-web`
-- **核心能力**：账号密码 / 智慧东大与微信扫码 / 短信验证码 / 官方 `ipgw-key` 免密登录、在线设备查看与踢下线、套餐流量与账单明细、多网卡状态扫描、多网卡独立自动重连与分级脱敏日志。
+- **核心能力**　使用统一身份认证密码、扫码、短信或 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 登录校园网。按出口查看状态、配置自动重连或管理在线设备。IPGW Key 仅可用于网关登录。
+- **流量与账单**　`0.2.0-beta` 内置协议内核 `v1.9.5`，支持全年热力图、结算趋势、月度缴费和按账号保存历史。流量改用十进制 GB，原始字节数不变。查看[示例界面](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/webui.md#界面一览)。
 
 ---
 
@@ -51,7 +52,9 @@ PGID=1000
 IPGW_WEB_TOKEN=替换为真实随机字符串
 ```
 
-启动服务后，通过配置好的 HTTPS 反向代理访问 WebUI。
+这是部署者设置的 **WebUI 管理令牌**，请勿填写学校密码或 IPGW Key。保护好 `.env`，不要将其提交到仓库。示例使用宿主机网络并监听所有 IPv4 接口，请限制端口访问范围，通过 HTTPS 反向代理远程访问。
+
+示例的 `command: ["--keepalive"]` 显式启用后台重连。独立运行 `ipgw-web` 时该参数默认关闭。已有保存的规则优先，升级前请核对其账号和出口。保活与账单自动同步分别控制。
 
 ```bash
 docker compose up -d
@@ -65,10 +68,10 @@ docker compose up -d
 |---|---|
 | `beta` | 预发布浮动标签，自动指向最新 `ui-v*` 预发布版本（正式版发布时不会更新 `beta`） |
 | `latest` / `X.Y` | 正式版浮动标签（正式版发布后启用） |
-| `0.1.15-beta` | 当前已发布的精确版本标签，适合需要固定版本的环境 |
+| `0.2.0-beta` | 精确版本示例，部署前核对所选仓库的标签列表 |
 | `sha-<7位提交>` | 按 Git 提交精确锚定的不可变标签 |
 
-固定当前版本时，在 `.env` 中设置 `IPGW_IMAGE_TAG=0.1.15-beta`。下一版 `0.1.16-beta` 待发布，内置协议内核为 `v1.8.1`。使用 `beta` / `latest` 浮动标签时，手动拉取并重建容器以升级。
+从 [Docker Hub 的标签列表](https://hub.docker.com/r/unbalancedcat/ipgw-meta/tags) 选择已发布标签，写入 `.env` 的 `IPGW_IMAGE_TAG`。若使用浮动标签，升级时手动拉取并重建容器。保留原来的数据卷。
 
 ```bash
 docker compose pull && docker compose up -d
@@ -109,9 +112,12 @@ docker compose pull && docker compose up -d
   （旧版 `0.1.0-beta.3` 可执行 `chown -R ipgw:ipgw /data && chmod 700 /data`。）
 
 ### 3. Docker 容器无系统钥匙串（`keyring`）
-无头 Linux 容器内没有桌面钥匙串服务，新增 Profile 时**不要选择 `keyring`**，请二选一：
-- **`file`（推荐）**：通过 HTTPS 访问 WebUI 后直接录入密码或 Gateway Key，自动存为 `/data/secrets/` 下 `0600` 受限文件。
-- **`env`**：不依赖 HTTPS，在 Compose `environment` 中设置 `IPGW_PASSWORD`（或自定义变量名），在 WebUI 填写变量名即可。
+容器新增账号默认使用「每次输入」，仅保存账号及偏好。需要自动重连或自动同步时，另选以下来源并明确选择统一身份认证密码（CAS）。
+
+- **受限文件**（`file`）保存在服务端 `/data/secrets/`，权限为 `0600`，内容未加密。
+- **环境变量**（`env`）由部署者提供。重建容器前配置对应变量，在界面中只填变量名，切勿将真实值写入共享示例或日志。
+
+在「设置与安全 → 账单与历史」中按账号选择持久保存类别和期限，再按需授权自动同步。两项默认关闭。仅关闭同步会保留历史。历史保存在服务端的 `/data` 数据卷中，未加密，同一实例的管理员可以查看。请限制目录访问权限并妥善保管导出的 ZIP。容器停止期间不会同步。
 
 ### 4. 局域网明文 HTTP 凭据写保护
 通过 HTTPS 反向代理访问远程 WebUI。对于非回环明文 HTTP，服务会拒绝通过网页表单写入凭据。
@@ -120,7 +126,7 @@ docker compose pull && docker compose up -d
 
 ## 反向代理与访问安全
 
-WebUI「设置与安全 → 反向代理与访问安全」可热修改反代支持、受信任代理、来源白名单和点击劫持保护，保存时写入数据卷中的 `/data/ipgw-web.yaml`。启动时命令行参数优先于环境变量，其次是 YAML 和默认值。由启动参数或环境变量覆盖的安全项在界面中锁定。手动改 YAML 或监听参数需重启服务，修改 Compose 环境变量需重建容器。Admin Token 通过环境变量或 `--token-file` 提供。
+WebUI「设置与安全 → 反向代理与访问安全」可热修改反代支持、受信任代理、来源白名单和点击劫持保护，保存时写入数据卷中的 `/data/ipgw-web.yaml`。启动时命令行参数优先于环境变量，其次是 YAML 和默认值。由启动参数或环境变量覆盖的安全项在界面中锁定。手动改 YAML 或监听参数需重启服务，修改 Compose 环境变量需重建容器。WebUI 管理令牌通过环境变量或 `--token-file` 提供。
 
 ### Nginx Proxy Manager
 

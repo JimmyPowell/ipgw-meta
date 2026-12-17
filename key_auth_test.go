@@ -129,11 +129,11 @@ func TestGatewayKeyDoesNotLeakInTransportErrorsAndMapsHelpID(t *testing.T) {
 	t.Run("business rejection maps redacted help_id without upstream text", func(t *testing.T) {
 		for _, tc := range []struct {
 			body   string
-			helpID string
+			HelpID string
 		}{
-			{`{"code":1,"message":"E2616: Arrearage users. RAW-UPSTREAM-CANARY"}`, helpIDArrearage},
-			{`{"code":1,"message":"no_response_data_error RAW-UPSTREAM-CANARY"}`, helpIDReconnect},
-			{`{"code":1,"message":"E2620: online_num_error RAW-UPSTREAM-CANARY"}`, helpIDDeviceLimit},
+			{`{"code":1,"message":"E2616: Arrearage users. RAW-UPSTREAM-CANARY"}`, HelpIDArrearage},
+			{`{"code":1,"message":"no_response_data_error RAW-UPSTREAM-CANARY"}`, HelpIDReconnect},
+			{`{"code":1,"message":"E2620: online_num_error RAW-UPSTREAM-CANARY"}`, HelpIDDeviceLimit},
 		} {
 			rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
 				if req.URL.Path == "/cgi-bin/rad_user_info" {
@@ -150,8 +150,8 @@ func TestGatewayKeyDoesNotLeakInTransportErrorsAndMapsHelpID(t *testing.T) {
 				}),
 			})
 			var sdkErr *Error
-			if !errors.As(err, &sdkErr) || sdkErr.Code != CodeAuthentication || sdkErr.Details.HelpID != tc.helpID {
-				t.Fatalf("body=%s -> err=%#v, want auth/%q", tc.body, sdkErr, tc.helpID)
+			if !errors.As(err, &sdkErr) || sdkErr.Code != CodeAuthentication || sdkErr.Details.HelpID != tc.HelpID {
+				t.Fatalf("body=%s -> err=%#v, want auth/%q", tc.body, sdkErr, tc.HelpID)
 			}
 			assertErrorDoesNotContain(t, err, "RAW-UPSTREAM-CANARY")
 			assertErrorDoesNotContain(t, err, syntheticInput)

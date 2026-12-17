@@ -152,16 +152,16 @@ export function TrayView({
   };
 
   return (
-    <div className="min-h-screen w-full bg-background p-3 flex flex-col justify-between gap-3">
-      {/* Header */}
-      <div className="space-y-3">
+    <div className="h-dvh w-full bg-background p-2.5 flex flex-col justify-between gap-2">
+      {/* The fixed 332×360 window leaves only the profile list free to shrink and scroll. */}
+      <div className="flex min-h-0 flex-col gap-2">
         <div
           onMouseDown={(e) => {
             if (isMini && e.button === 0 && !isHeaderControl(e.target)) onStartDrag?.();
           }}
           onPointerDown={handlePointerDown}
           title={canTearOff ? "拖动顶栏，把主窗口切换为 Mini 模式" : isMini ? "按住拖动窗口" : undefined}
-          className={`flex items-center justify-between pb-2 border-b border-border select-none ${canTearOff || isMini ? "cursor-grab active:cursor-grabbing" : ""}`}
+          className={`flex shrink-0 items-center justify-between pb-1.5 border-b border-border select-none ${canTearOff || isMini ? "cursor-grab active:cursor-grabbing" : ""}`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <img
@@ -217,19 +217,19 @@ export function TrayView({
         </div>
 
         {/* Status Card */}
-        <div className="rounded-lg border border-border bg-card p-3 space-y-1.5 text-xs">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">当前账号</span>
-            <span className="font-medium font-mono">{status?.username || "--"}</span>
+        <div className="shrink-0 rounded-lg border border-border bg-card p-2.5 space-y-1 text-xs tabular-nums">
+          <div className="flex justify-between gap-2">
+            <span className="shrink-0 text-muted-foreground">当前账号</span>
+            <span className="truncate font-medium">{status?.username || "--"}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">IPv4 地址</span>
             <span className="font-mono">{status?.online_ip || "--"}</span>
           </div>
           {status?.summary && (
-            <div className="flex justify-between pt-1 border-t border-border/60">
-              <span className="text-muted-foreground">本次用量</span>
-              <span>
+            <div className="flex justify-between gap-2 pt-1 border-t border-border/60">
+              <span className="shrink-0 text-muted-foreground">本次用量</span>
+              <span className="truncate">
                 {formatBytes(status.summary.traffic_bytes)} ·{" "}
                 {formatDuration(status.summary.duration_seconds)}
               </span>
@@ -239,22 +239,22 @@ export function TrayView({
 
         {/* Quick Profile Switcher */}
         {profiles.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-muted-foreground px-0.5">账号配置</div>
-            <div className="grid grid-cols-1 gap-1 max-h-32 overflow-y-auto">
+          <div className="flex min-h-0 flex-col gap-1">
+            <div className="shrink-0 text-xs font-medium text-muted-foreground px-0.5">账号配置</div>
+            <div className="flex min-h-0 max-h-32 flex-col gap-1 overflow-y-auto">
               {profiles.map((p) => (
                 <button
                   key={p.name}
                   type="button"
                   onClick={() => onSelectProfile(p.name)}
-                  className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer ${
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs text-left transition-colors cursor-pointer ${
                     selectedProfile === p.name
                       ? "border-primary bg-primary/8 font-medium"
                       : "border-border bg-card hover:bg-muted/60"
                   }`}
                 >
                   <span className="truncate">{p.name}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">{p.username}</span>
+                  <span className="max-w-[55%] shrink-0 truncate tabular-nums text-muted-foreground">{p.username}</span>
                 </button>
               ))}
             </div>
@@ -262,7 +262,7 @@ export function TrayView({
         )}
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid shrink-0 grid-cols-3 gap-1.5">
           <Button size="sm" onClick={onLogin} disabled={busy} className="justify-center">
             <LogIn className="h-3.5 w-3.5" />
             登录
@@ -279,14 +279,14 @@ export function TrayView({
       </div>
 
       {/* Footer Auto-Reconnect */}
-      <div className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between rounded-lg border border-border bg-card px-3 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="h-4 w-4 text-muted-foreground shrink-0" />
           <div className="truncate">
             <div className="text-xs font-medium">自动重连</div>
-            <div className="text-[10px] text-muted-foreground truncate">
+            <div className="text-xs tabular-nums text-muted-foreground truncate">
               {keepAlive && keepAlive.enabled_count > 0
-                ? `${keepAlive.online_count}/${keepAlive.enabled_count} 网卡在线`
+                ? `${keepAlive.online_count}/${keepAlive.enabled_count} 在线 · 暂停 ${keepAlive.alert_count}`
                 : "已关闭"}
             </div>
           </div>

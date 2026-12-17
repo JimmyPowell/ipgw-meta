@@ -30,6 +30,45 @@ revision: 2026-08-28-r2
 
 ## HEADLESS-003：systemd 建议
 
+### v1.9 前台保活与 tmux
+
+先准备好名为 `campus` 的 Profile，配置使用受限文件或环境变量。选用与托管内容匹配的 `--method key` 或 `--method password`。保活不使用 prompt 或钥匙串。仅选择下面一种启动方式。
+
+```sh
+# 前台运行，Ctrl-C 停止且保留当前会话
+ipgw-meta keepalive run --profile campus --method key
+
+# 需要断开 SSH 后保持运行时，改用 tmux
+tmux new-session -s ipgw 'ipgw-meta keepalive run --profile campus --method key'
+# 按 Ctrl-B 然后按 D 分离，重新连接时执行
+tmux attach-session -t ipgw
+```
+
+### Linux 用户服务
+
+```sh
+ipgw-meta keepalive systemd --profile campus --method key > ipgw-keepalive.service
+systemd-analyze --user verify ./ipgw-keepalive.service
+```
+
+生成命令只打印模板。检查可执行文件和配置的绝对路径。如果凭据来自环境变量，请先为用户服务单独配置受限的 `EnvironmentFile=`，SSH 终端里的变量通常不会自动传入。使用文件凭据时检查服务用户对受限文件的权限。确认没有其他保活任务、没有同名本地单元需要保留后再安装。
+
+```sh
+mkdir -p ~/.config/systemd/user
+install -m 600 ipgw-keepalive.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now ipgw-keepalive.service
+systemctl --user status ipgw-keepalive.service
+# 不再运行时
+systemctl --user disable --now ipgw-keepalive.service
+```
+
+保活进程内部退避。模板不自动重启永久错误，`SuccessExitStatus=130` 允许正常取消。退出 SSH 后用户服务是否继续运行取决于该主机的用户会话策略。升级或移动可执行文件后重新核对模板路径。
+
+相同用户且锁目录共享时，同一显式地址互斥，不同显式地址可并行，默认路由独占。旧版 UI、不同系统用户和隔离容器无法协调，请自行确保每个出口只有一个调度器。锁被占用返回 2，先停止另一任务。异账号在线返回 5，保活不会继承 Profile 的自动换号设置。
+
+### 单次命令的服务托管
+
 - 使用 `EnvironmentFile=` 或权限受限 credential file，文件仅允许运行用户读取；不得把密码直接写入 unit、参数或日志。
 - 使用明确 profile 和 bind IP，避免多网卡环境选择漂移。
 - 对退出码 3 可做有上限、带退避的网络重试；对 4、5、6、7 必须停止并告警。
@@ -51,6 +90,6 @@ revision: 2026-08-28-r2
 ## HEADLESS-005：安全排障清单
 
 - 先运行 `ipgw-meta doctor` 离线检查版本、配置、profile 凭据托管就绪度、本机 IPv4 和绑定，检查过程不读取明文凭据。要验证网关连通性，用 `ipgw-meta doctor --probe` 额外执行一次匿名只读 status 探测。脚本可加 `--json`，仅有警告时退出码仍为 `0`。
-- **TUN / VPN 代理导致 `operation timed out`（退出码 `3`）**：`IPGW-Meta` 默认绕过应用层系统代理（`Proxy: nil`），但无法也绝不暗中绕过三层 TUN 虚拟网卡与 Fake-IP DNS。若环境运行 Clash / Mihomo 等 TUN 代理，请在代理配置中将 `+.neu.edu.cn` 加入 `dns.fake-ip-filter`，并在 `rules` 顶部添加 `DOMAIN-SUFFIX,neu.edu.cn,DIRECT`。
+- 网络超时（退出码 `3`）先运行 `ipgw-meta doctor --probe`，再按网关、CAS 或自助服务的症状查看 [Clash / Mihomo TUN 与 Fake-IP 排障](tun-troubleshooting.md)。正常连接时不需要改配置。
 - **自有路由器（AP / NAT 模式）**：产品不限制 Wi-Fi SSID 名称；NAT 模式下网关会话按路由器 WAN 口 IP 共享，若路由器改写 HTTP 跳转导致 `ac_id` 发现失败（退出码 `6`），可改用 `--method key`。
 - 只记录程序版本、操作系统、网络类型、有无 TTY、认证方法、错误 code、challenge kind 与发生时间。提交排障信息前遵守 [安全边界（SEC-SECRET-001 / SEC-LOG-001）](../architecture/security.md#sec-secret-001秘密定义与禁止落盘)，不得记录或上报原始认证材料、Cookie、ticket、Key 或完整认证 URL。

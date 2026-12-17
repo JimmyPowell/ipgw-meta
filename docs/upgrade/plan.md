@@ -18,7 +18,7 @@ release_policy: historical
 
 本节是当前开发优先级与后续工作包的唯一 roadmap。主线为：**以旧版可用流程作行为对照，修复现有 v1 共享认证实现，完成真实登录闭环，再完成正式发布验收。** 不回退到另一条产品线，不预设旧版只能依靠不安全行为工作。
 
-权威源码目录为 BHKDesktop `D:\project\Go\IPGW-Meta`；Windows 原生与同机 Ubuntu WSL 使用已经建立的开发环境，不依赖 BHKLAPTOP，不重复迁移或初始化。当前事实与证据等级见[实施状态](status.md#status-20261029)，执行索引见工作包索引（历史归档 `agent/plans/stabilization-v1.md`，见 `79ac51a~1`）。
+权威源码目录为 BHKDesktop `D:\project\Go\IPGW-Meta`；Windows 原生与同机 Ubuntu WSL 使用已经建立的开发环境，不依赖 BHKLAPTOP，不重复迁移或初始化。当前事实与证据等级见[实施状态](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/upgrade/status.md#status-20261029)，执行索引见工作包索引（历史归档 `agent/plans/stabilization-v1.md`，见 `79ac51a~1`）。
 
 ### 0.1 当前有效规则、已确认目标与切换条件
 
@@ -30,7 +30,7 @@ release_policy: historical
 | 已确认目标 | 开发认证验证与正式验收分开；未来诊断采用产品默认系统 PKI；BHK 独立完成三组正式认证证据，NAS 不再是目标路线的强制依赖。 |
 | 切换条件 | P2/P4 的对应规范、ADR、实现与回归同步完成并验收后，分别切换其规则。此 roadmap 的批准不表示现有工具已经支持目标，也不自动接受尚为 proposed 的 ADR。 |
 
-2026-10-29 后续执行：P1 行为对照及 P2 实现/专项离线验收已交付。独立开发入口现按 [ADR-0017](../architecture/decisions/ADR-0017-development-auth-validation.md) 和开发验证契约（历史归档 `docs/operations/development-validation.md`，见 `79ac51a~1`）生效；这不授予真实运行权限。Windows 安装/junction 的历史缺口及 P4 后续复核见[当前状态](status.md#status-20261031-p4)。2026-10-31 P4 v2 契约（历史归档 `docs/operations/bhk-acceptance.md`，见 `79ac51a~1`） 的实现与离线验收已交付，报告及未覆盖项见 P4 记录（历史归档 `docs/research/p4-bhk-gates-2026-10-31.md`，见 `79ac51a~1`）；旧四组仅用于 v1 历史审计，当前发布输出禁止混入 v1。下一阶段为单独授权的 P5，新 Candidate 及正式证据尚未取得。
+2026-10-29 后续执行：P1 行为对照及 P2 实现/专项离线验收已交付。独立开发入口现按 [ADR-0017](../architecture/decisions/ADR-0017-development-auth-validation.md) 和开发验证契约（历史归档 `docs/operations/development-validation.md`，见 `79ac51a~1`）生效；这不授予真实运行权限。Windows 安装/junction 的历史缺口及 P4 后续复核见[当前状态](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/upgrade/status.md#status-20261031-p4)。2026-10-31 P4 v2 契约（历史归档 `docs/operations/bhk-acceptance.md`，见 `79ac51a~1`） 的实现与离线验收已交付，报告及未覆盖项见 P4 记录（历史归档 `docs/research/p4-bhk-gates-2026-10-31.md`，见 `79ac51a~1`）；旧四组仅用于 v1 历史审计，当前发布输出禁止混入 v1。下一阶段为单独授权的 P5，新 Candidate 及正式证据尚未取得。
 
 D4–D15 证书与 CTL 专项诊断退出默认开发主线，代码、包、历史决策和结果全部保留。仅当新证据表明其直接阻塞产品认证，且明确了待区分的认证假设、所需观察与退出条件时，才重新安排相应工作。诊断安全与解析覆盖测试通过不等于服务端流程正确；受限诊断 TLS 失败也不能直接登记为产品默认系统 TLS 缺陷。不得默认继续扩展自建 Windows 信任引擎或通用 JavaScript 执行器。
 
@@ -69,7 +69,7 @@ D4–D15 证书与 CTL 专项诊断退出默认开发主线，代码、包、历
 
 P1 先做只读行为对照，不默认运行旧版登录或读取旧凭据。历史研究引用与当前 tag 的提交映射另行核对；不能唯一识别最早 Gemini 版本时保留不确定性，不因名称不确定停止可进行的源码比较。P3 不预设首键、第二键正确，也不预设所有多键页面均应拒绝；必须核对实际使用关系、会话和提交上下文，不能仅凭 HTTP 500 断定公钥错误。
 
-2026-10-31 执行补记：动态取键修复及 [ADR-0024](../architecture/decisions/ADR-0024-logout-explicit-callback.md) callback修复后，BHK有线开发password_core七步已在单次私有窗口通过，见[开发闭环回执](status.md#status-20261031-password-dev-pass)。P4正式验收规则迁移及离线验收也已交付，接下来的主线为按P5形成新的不可变Candidate并验收；不把开发包或离线门禁通过当作P5完成，不默认重复浏览器或CTL诊断。本补记不授权提交、发布或新的真实网络窗口。
+2026-10-31 执行补记：动态取键修复及 [ADR-0024](../architecture/decisions/ADR-0024-logout-explicit-callback.md) callback修复后，BHK有线开发password_core七步已在单次私有窗口通过，见[开发闭环回执](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/upgrade/status.md#status-20261031-password-dev-pass)。P4正式验收规则迁移及离线验收也已交付，接下来的主线为按P5形成新的不可变Candidate并验收；不把开发包或离线门禁通过当作P5完成，不默认重复浏览器或CTL诊断。本补记不授权提交、发布或新的真实网络窗口。
 
 ### 0.3 已锁定的验证目标（P2/P4 入口已交付，P5 正式证据待取得）
 
@@ -287,7 +287,7 @@ AGENTS.md
 ### 3.2 窗口规则
 
 1. 开始时声明唯一 WP、允许修改范围、停止条件。
-2. 本机离线开发按已授权范围持续推进，随工作包完成验证和交接，不再以 35 分钟为强制停点；执行约定见 [`REL-WINDOW-001`](../operations/release.md#rel-window-001执行范围与检查点)。
+2. 本机离线开发按已授权范围持续推进，随工作包完成验证和交接，不再以 35 分钟为强制停点；执行约定见 [`REL-WINDOW-001`](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/operations/release.md#rel-window-001执行范围与检查点)。
 3. 不在窗口末开启新的高风险动作。
 4. 超时测试停止或转为外部 CI run ID，不持续等待。
 5. 窗口结束时不得存在后台登录/QR 轮询、未知活动校园网会话、半完成 ref 更新、未处理安装事务或未说明敏感临时文件。
@@ -399,7 +399,7 @@ candidate-set/
     ipgw-live-gate-windows-amd64.exe
 ```
 
-`test-tools` 是私有候选测试工具，不是公开 release asset。根 manifest 分列 `release_assets` 与 `test_tools`，并包含 plan/revision、version、candidate ID、source commit/tree、Go/toolchain、build-input digest、每个文件的 hash/size/platform；full schema、canonical bytes、build-input 算法、归档元数据、两级 checksums 与 attestation subjects 以 [`REL-ATTEST-001`](../operations/release.md#rel-attest-001candidate-manifest-与-provenance) 为唯一规范。六个平台、三入口和两个 helper 各只构建一次；使用确定性归档和独立 SHA-256。GitHub 上传单一不可变 artifact，记录 artifact ID、artifact digest、run ID/attempt，并为 candidate-set 与每个公开资产生成 provenance attestation。本地 Windows 可保存只读副本，但不能替代 GitHub artifact；artifact 不可用、attestation 失败、hash 不符或构建输入变化时必须废弃候选并重做真实测试。
+`test-tools` 是私有候选测试工具，不是公开 release asset。根 manifest 分列 `release_assets` 与 `test_tools`，并包含 plan/revision、version、candidate ID、source commit/tree、Go/toolchain、build-input digest、每个文件的 hash/size/platform；full schema、canonical bytes、build-input 算法、归档元数据、两级 checksums 与 attestation subjects 以 [`REL-ATTEST-001`](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/operations/release.md#rel-attest-001candidate-manifest-与-provenance) 为唯一规范。六个平台、三入口和两个 helper 各只构建一次；使用确定性归档和独立 SHA-256。GitHub 上传单一不可变 artifact，记录 artifact ID、artifact digest、run ID/attempt，并为 candidate-set 与每个公开资产生成 provenance attestation。本地 Windows 可保存只读副本，但不能替代 GitHub artifact；artifact 不可用、attestation 失败、hash 不符或构建输入变化时必须废弃候选并重做真实测试。
 
 ### 4.3 live-gate
 
@@ -492,7 +492,7 @@ QR 只要求 NAS 完成一次。异账号 conflict/switch 只做合成测试，�
 
 ### 5.4 Promotion lock
 
-`docs/evidence/releases/v1.0.0/promotion-lock.json` 的 closed-world 字段、canonical bytes、workflow/artifact、11 个 attestation subjects、四份 public evidence summary 与 `release-notes.md` 哈希契约以 [`REL-PROMOTION-001`](../operations/release.md#rel-promotion-001promotion-lock-与原样发布) 为唯一规范；不得使用“至少包含”的开放 schema。
+`docs/evidence/releases/v1.0.0/promotion-lock.json` 的 closed-world 字段、canonical bytes、workflow/artifact、11 个 attestation subjects、四份 public evidence summary 与 `release-notes.md` 哈希契约以 [`REL-PROMOTION-001`](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/operations/release.md#rel-promotion-001promotion-lock-与原样发布) 为唯一规范；不得使用“至少包含”的开放 schema。
 
 candidate source 与最终 tag 之间只允许修改 `docs/evidence/releases/v1.0.0/**`、`docs/upgrade/status.md`、`docs/compatibility/auth-capabilities.md`。任何 Go、module、installer、workflow、Makefile、release script、doccheck 构建输入或其他文件变化都会废弃候选；promotion commit 必须重算并匹配 build-input digest。
 
@@ -500,7 +500,7 @@ candidate source 与最终 tag 之间只允许修改 `docs/evidence/releases/v1.
 
 使用专用 Ed25519 release signing key。私钥只存于本地 Windows 用户环境，不进入仓库、CI、NAS、BHK 或 Agent 输出；公钥登记为 GitHub signing key。clean repo 使用 `gpg.format=ssh`。最终 `v1.0.0` 由维护者在 clean repo 手动创建指向 promotion commit 的 SSH 签名 annotated tag。
 
-Promotion workflow 必须按 [`REL-PROMOTION-001`](../operations/release.md#rel-promotion-001promotion-lock-与原样发布) 验证 annotated tag/main tip、lock/source/build-input、精确 artifact、full Candidate 与 attestation；全程禁止 setup-go/build/package/repack。远端同 tag release 必须不存在；workflow 只创建无 clobber 的不可见 draft，上传十个原始公开资产并重新下载逐项核对，最后一次复核通过后才公开。失败时保留不可见 draft，不得自动删除、重试 mutation、公开半包或替换单资产。
+Promotion workflow 必须按 [`REL-PROMOTION-001`](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/operations/release.md#rel-promotion-001promotion-lock-与原样发布) 验证 annotated tag/main tip、lock/source/build-input、精确 artifact、full Candidate 与 attestation；全程禁止 setup-go/build/package/repack。远端同 tag release 必须不存在；workflow 只创建无 clobber 的不可见 draft，上传十个原始公开资产并重新下载逐项核对，最后一次复核通过后才公开。失败时保留不可见 draft，不得自动删除、重试 mutation、公开半包或替换单资产。
 
 Release notes 必须声明：新安装默认 meta、旧安装保持 legacy；配置迁移方式；password/QR 真实证据范围；conflict 只有合成覆盖；OTP detected-only；自更新禁用；macOS 只有安装/CLI 验证，没有校园认证声明。
 

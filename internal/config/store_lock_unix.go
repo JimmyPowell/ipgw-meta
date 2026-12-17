@@ -15,39 +15,17 @@ type unixStoreMutationLock struct {
 }
 
 func acquireStoreMutationLock(configPath string) (*unixStoreMutationLock, error) {
-	dir, err := openVerifiedUnixStoreDirectory(configPath, true)
+	file, err := openUnixLockFile(configPath+".lock", true)
 	if err != nil {
 		return nil, err
 	}
-	defer func() {
-		_ = dir.Close()
-	}()
-
-	lockName := filepath.Base(configPath) + ".lock"
-	fd, err := unix.Openat(
-		int(dir.Fd()),
-		lockName,
-		unix.O_RDWR|unix.O_CREAT|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK,
-		0o600,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("open fixed config lock: %w", err)
-	}
-	file := os.NewFile(uintptr(fd), filepath.Join(filepath.Dir(configPath), lockName))
-	if file == nil {
-		_ = unix.Close(fd)
-		return nil, fmt.Errorf("open config lock from verified handle")
-	}
+	fd := int(file.Fd())
 	closeOnError := true
 	defer func() {
 		if closeOnError {
 			_ = file.Close()
 		}
 	}()
-
-	if err := validateUnixStoreLock(file); err != nil {
-		return nil, err
-	}
 	for {
 		err = unix.Flock(fd, unix.LOCK_EX)
 		if err != unix.EINTR {
@@ -63,6 +41,42 @@ func acquireStoreMutationLock(configPath string) (*unixStoreMutationLock, error)
 	}
 	closeOnError = false
 	return &unixStoreMutationLock{file: file}, nil
+}
+
+// OpenPrivateLockFile opens a shared lock handle without taking a lock.
+func OpenPrivateLockFile(path string) (*os.File, error) {
+	return openUnixLockFile(path, false)
+}
+
+func openUnixLockFile(path string, createDirectory bool) (*os.File, error) {
+	dir, err := openVerifiedUnixStoreDirectory(path, createDirectory)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = dir.Close()
+	}()
+
+	lockName := filepath.Base(path)
+	fd, err := unix.Openat(
+		int(dir.Fd()),
+		lockName,
+		unix.O_RDWR|unix.O_CREAT|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK,
+		0o600,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("open fixed config lock: %w", err)
+	}
+	file := os.NewFile(uintptr(fd), path)
+	if file == nil {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("open config lock from verified handle")
+	}
+	if err := validateUnixStoreLock(file); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
 }
 
 func validateUnixStoreLock(file *os.File) error {

@@ -64,8 +64,10 @@ cookie_csrf_value=$(hash_canary cookie-csrf)
 header_csrf_value=$(hash_canary header-csrf)
 query_csrf_value=$(hash_canary query-csrf)
 ticket_value=$(hash_canary ticket-query)
+api_value=$(hash_canary generic)
 
 {
+    printf 'service_api_key = "%s"\n' "$api_value"
     printf 'cas_result = "ST-1-%s"\n' "$st_value"
     printf 'tgt_result = "TGT-1-%s"\n' "$tgt_value"
     printf 'Cookie: mysession=%s\n' "$session_value"
@@ -104,6 +106,7 @@ if [[ $positive_status -ne 1 || ! -f $positive_report ]]; then
 fi
 
 for rule_id in \
+    generic-api-key \
     neu-cas-service-ticket \
     neu-cas-ticket-granting-ticket \
     neu-campus-session-cookie \

@@ -14,7 +14,7 @@ import (
 )
 
 func TestLogManagerManualRecordingRotationAndRedaction(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	broker := NewEventBroker(10)
 	lm := NewLogManager(dir, broker, LogInfo)
 	lm.maxBytes = 120 // tiny threshold to exercise rotation cleanly
@@ -74,7 +74,7 @@ func TestLogManagerManualRecordingRotationAndRedaction(t *testing.T) {
 }
 
 func TestSystemInfoOpenPathWhitelistAndBackupRestore(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	store := newFakeStore()
 	_ = store.Update(func(cfg *config.Config) error {
 		cfg.DefaultProfile = "campus"

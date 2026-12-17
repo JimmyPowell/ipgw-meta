@@ -55,9 +55,9 @@ var (
 		}
 		return ""
 	}
-	dirWritableFn    = checkDirWritable
-	selfUpdateGOOS   = runtime.GOOS
-	selfUpdateGOARCH = runtime.GOARCH
+	installDirWritableFn = probeDirectoryWritable
+	selfUpdateGOOS       = runtime.GOOS
+	selfUpdateGOARCH     = runtime.GOARCH
 )
 
 func DetectSelfUpdateCapability(desktopMode bool) SelfUpdateCapability {
@@ -95,7 +95,7 @@ func detectSelfUpdateCapability(desktopMode bool) (SelfUpdateCapability, string)
 		}
 		dir = filepath.Dir(exe[:idx+4])
 	}
-	if !dirWritableFn(dir) {
+	if !installDirWritableFn(dir) {
 		return SelfUpdateCapability{InstallDir: dir, UpdateMethod: "manual", DisabledReason: "install_dir_not_writable"}, exe
 	}
 	return SelfUpdateCapability{InstallDir: dir, CanSelfUpdate: true, UpdateMethod: "in_place"}, exe
@@ -507,7 +507,7 @@ func replaceMacAppBundle(zipPath, exePath, tmpDir string) error {
 	}
 	appBundle := exePath[:idx+4]
 	parentDir := filepath.Dir(appBundle)
-	if !checkDirWritable(parentDir) {
+	if !installDirWritableFn(parentDir) {
 		return fmt.Errorf("directory %s is not writable", parentDir)
 	}
 	extractDir := filepath.Join(tmpDir, "mac-app")

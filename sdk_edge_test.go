@@ -96,8 +96,24 @@ func TestLoginCASResponseNilRequestDoesNotPanic(t *testing.T) {
 		t.Fatal("expected protocol error, got nil")
 	}
 	var sdkErr *Error
-	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeProtocolChanged {
-		t.Fatalf("got err=%v, want CodeProtocolChanged", err)
+	if !errors.As(err, &sdkErr) || sdkErr.Code != CodeProtocolChanged || sdkErr.Details.ProtocolPart != "cas_login" {
+		t.Fatal("unrecognized login page should identify the CAS stage")
+	}
+}
+
+func TestUnrecognizedActivationReportsStage(t *testing.T) {
+	calls := 0
+	client, err := NewClient(WithRoundTripper(roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		calls++
+		return testResponse(req, http.StatusOK, "unrecognized", ""), nil
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.finishActivation(t.Context(), &http.Client{}, AuthMethodPassword, "sample-target", "1", "")
+	var sdkErr *Error
+	if calls != 1 || !errors.As(err, &sdkErr) || sdkErr.Code != CodeProtocolChanged || sdkErr.Details.ProtocolPart != "gateway_activation" {
+		t.Fatal("unrecognized activation should report the activation stage and stop")
 	}
 }
 
@@ -248,4 +264,3 @@ func TestDashboardKickCanceledOverridesEarlierItemError(t *testing.T) {
 		t.Fatalf("expected 1 failed item preserved before cancellation, got %+v", res)
 	}
 }
-

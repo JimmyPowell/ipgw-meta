@@ -81,7 +81,8 @@ func CommitProfileEdit(
 		keyringStored  bool
 		savedAsDefault bool
 	)
-	err := store.Update(func(cfg *Config) error {
+	var warning string
+	err := store.updateThen(func(cfg *Config) error {
 		existing, ok := cfg.Profiles[name]
 		if !ok {
 			return fmt.Errorf("profile %q does not exist", name)
@@ -113,23 +114,22 @@ func CommitProfileEdit(
 		updated = next
 		savedAsDefault = cfg.DefaultProfile == name
 		return nil
+	}, func(cfg Config) {
+		if rotateKeyringSecret && previousCred.Provider == ProviderKeyring && previousCred.Reference != "" && previousCred != updated.Credential {
+			for _, other := range cfg.Profiles {
+				if other.Credential == previousCred {
+					return
+				}
+			}
+			if err := DeleteKeyringPassword(previousCred, opts); err != nil {
+				warning = "previous keyring credential could not be removed automatically; manual cleanup may be required"
+			}
+		}
 	})
 	if err != nil {
 		return ProfileCommitResult{}, resolveProfileCommitError(updated.Credential, keyringStored, err, opts)
 	}
-
-	result := ProfileCommitResult{
-		Profile: updated,
-		Default: savedAsDefault,
-	}
-	if rotateKeyringSecret &&
-		previousCred.Provider == ProviderKeyring &&
-		previousCred.Reference != "" &&
-		previousCred.Reference != updated.Credential.Reference {
-		if delErr := DeleteKeyringPassword(previousCred, opts); delErr != nil {
-			result.CleanupWarning = "previous keyring credential could not be removed automatically; manual cleanup may be required"
-		}
-	}
+	result := ProfileCommitResult{Profile: updated, Default: savedAsDefault, CleanupWarning: warning}
 	return result, nil
 }
 

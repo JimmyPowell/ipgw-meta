@@ -45,5 +45,11 @@ revision: 2026-12-01
 | [ADR-0030](ADR-0030-self-update-trust-and-atomic-apply.md) | accepted | 1.x 安全内置自更新信任模型与双布局原子替换 |
 | [ADR-0031](ADR-0031-webui-desktop-and-keepalive.md) | accepted | WebUI、桌面 GUI 壳与后台轻量保活边界 |
 | [ADR-0032](ADR-0032-qr-providers-temp-image-and-sms-interaction.md) | accepted | 智慧东大 App 扫码、显式临时 QR 图片与人工短信登录抽象 |
+| [ADR-0033](ADR-0033-foreground-keepalive.md) | accepted | CLI 前台保活、目标固定与跨进程出口互斥 |
+| [ADR-0035](ADR-0035-ui-recovery-and-bill-trends.md) | accepted | UI 暂停恢复与结算趋势的本机保存边界 |
+| [ADR-0036](ADR-0036-ui-background-authorization.md) | accepted | UI 本机凭据用途与后台任务授权 |
+| [ADR-0037](ADR-0037-local-state-recovery.md) | accepted | 本机授权恢复与历史存储隔离 |
+| [ADR-0038](ADR-0038-history-window-recovery.md) | accepted | 存储恢复时保留各窗口临时记录，独立校验后台任务 |
+| [ADR-0039](ADR-0039-first-run-and-consent.md) | accepted | 私有目录首次运行、凭据替换、单次补齐和升级认领 |
 
 新增或改变公共行为时新建 ADR，不改写已接受 ADR 的历史结论；被替代的记录标为 `superseded` 并链接后继记录。

@@ -62,27 +62,54 @@ func openVerifiedStoreConfig(path string) (*os.File, error) {
 }
 
 func ensureWindowsStoreDirectory(configPath string) error {
-	dirPath := filepath.Dir(configPath)
-	_, err := os.Lstat(dirPath)
-	created := false
-	if errors.Is(err, os.ErrNotExist) {
-		if err := os.MkdirAll(dirPath, 0o700); err != nil {
-			return fmt.Errorf("create config directory: %w", err)
-		}
-		created = true
-	} else if err != nil {
-		return fmt.Errorf("inspect config directory: %w", err)
-	}
-	if created {
-		if err := restrictPrivateDirectory(dirPath); err != nil {
-			return fmt.Errorf("protect new config directory: %w", err)
-		}
-	}
-	handle, err := openVerifiedWindowsStoreDirectory(configPath, windowsStoreReadSharing)
+	return EnsurePrivateDirectory(filepath.Dir(configPath))
+}
+
+// EnsurePrivateDirectory applies a protected DACL in the creation syscall.
+// A racing process can only observe the final permissions. Never repair
+// an existing directory (including one won by another process).
+func EnsurePrivateDirectory(dir string) error {
+	parts, err := restrictedWindowsPathPrefixes(dir)
 	if err != nil {
 		return err
 	}
-	return windows.CloseHandle(handle)
+	for _, path := range parts[1:] {
+		if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+			user, err := windows.GetCurrentProcessToken().GetTokenUser()
+			if err != nil {
+				return err
+			}
+			sid := user.User.Sid.String()
+			sd, err := windows.SecurityDescriptorFromString("O:" + sid + "D:P(A;OICI;FA;;;" + sid + ")")
+			if err != nil {
+				return err
+			}
+			name, err := windows.UTF16PtrFromString(path)
+			if err != nil {
+				return err
+			}
+			sa := windows.SecurityAttributes{SecurityDescriptor: sd}
+			sa.Length = uint32(unsafe.Sizeof(sa))
+			if err := windows.CreateDirectory(name, &sa); err != nil && !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
+				return fmt.Errorf("create config directory: %w", err)
+			}
+		} else if err != nil {
+			return err
+		}
+		if err := validateRestrictedWindowsParents([]string{path}); err != nil {
+			return err
+		}
+	}
+	return CheckPrivateDirectory(dir)
+}
+
+// CheckPrivateDirectory validates an existing directory without creating it.
+func CheckPrivateDirectory(dir string) error {
+	h, err := openVerifiedWindowsStoreDirectory(filepath.Join(dir, "config.yaml"), windowsStoreReadSharing)
+	if err != nil {
+		return err
+	}
+	return windows.CloseHandle(h)
 }
 
 func openVerifiedWindowsStoreDirectory(configPath string, share uint32) (windows.Handle, error) {

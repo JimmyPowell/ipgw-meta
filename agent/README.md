@@ -11,7 +11,7 @@ derived: true
 ## 使用顺序
 
 1. 核对 [`docs/upgrade/plan.md`](../docs/upgrade/plan.md) 的 `plan_id` 与 `revision`。
-2. 从 [`plans/stabilization-v1.md`](plans/stabilization-v1.md) 选择依赖已满足的 WP。
+2. 从[归档工作包索引](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/agent/plans/stabilization-v1.md) 选择依赖已满足的 WP。
 3. 阅读该 WP 引用的全部 `docs/` 稳定 ID；若实现与规范冲突，停止并先更新 docs/ADR。
 4. 在 [`handoff.md`](handoff.md)登记执行者、WP、修改边界和下一步。
 5. 运行 WP 验收命令；正式完成状态只写入 [`docs/upgrade/status.md`](../docs/upgrade/status.md)。

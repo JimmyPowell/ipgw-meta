@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ipgw "github.com/UnbalancedCat/ipgw-meta"
+	"github.com/UnbalancedCat/ipgw-meta/internal/config"
 )
 
 type renderer struct {
@@ -58,6 +59,7 @@ type wireError struct {
 }
 
 type wireErrorDetails struct {
+	LockReason   string                  `json:"lock_reason,omitempty"`
 	Interaction  *wireInteractionDetails `json:"interaction,omitempty"`
 	ProtocolPart string                  `json:"protocol_part,omitempty"`
 	HelpID       string                  `json:"help_id,omitempty"`
@@ -65,6 +67,7 @@ type wireErrorDetails struct {
 	Kick         *wireKickResult         `json:"kick,omitempty"`
 	LogoutAll    *wireLogoutAllResult    `json:"logout_all,omitempty"`
 	Doctor       *wireDoctorReport       `json:"doctor,omitempty"`
+	Import       *config.ImportReport    `json:"import,omitempty"`
 }
 
 type wireLogoutAllItem struct {
@@ -81,9 +84,11 @@ type wireLogoutAllResult struct {
 }
 
 type wireDoctorCheck struct {
-	ID      string `json:"id"`
-	Status  string `json:"status"`
-	Summary string `json:"summary"`
+	FailureStage    string `json:"failure_stage,omitempty"`
+	SuspectedFakeIP bool   `json:"suspected_fake_ip,omitempty"`
+	ID              string `json:"id"`
+	Status          string `json:"status"`
+	Summary         string `json:"summary"`
 }
 
 type wireDoctorReport struct {
@@ -237,6 +242,9 @@ func (r renderer) failure(command string, err error) int {
 
 func (r renderer) failureWithDetails(command string, err error, supplied wireErrorDetails) int {
 	code, retryable, details := wireErrorOf(err)
+	if command == "keepalive.run" && code == "config" {
+		details.LockReason = supplied.LockReason
+	}
 	if code == string(ipgw.CodeConfig) && supplied.Migration != nil {
 		details.Migration = supplied.Migration
 	}
@@ -249,6 +257,9 @@ func (r renderer) failureWithDetails(command string, err error, supplied wireErr
 	if supplied.Doctor != nil {
 		details.Doctor = supplied.Doctor
 	}
+	if supplied.Import != nil {
+		details.Import = supplied.Import
+	}
 	message := wireErrorMessage(err, code)
 	if r.mode == outputJSON {
 		if !r.encode(envelope{
@@ -259,19 +270,49 @@ func (r renderer) failureWithDetails(command string, err error, supplied wireErr
 		}
 	} else {
 		_, _ = fmt.Fprintf(r.err, "Error: %s\n", message)
-		if code == string(ipgw.CodeInteractionRequired) {
+		if command == "keepalive.run" && code == string(ipgw.CodeAuthentication) {
+			fmt.Fprintln(r.err, "保活已退出。"+keepaliveAdvice(details.HelpID)+"处理后请重新启动保活。")
+			if details.HelpID != "" {
+				fmt.Fprintln(r.err, "帮助编号", details.HelpID)
+			}
+		} else if code == string(ipgw.CodeProtocolChanged) && (command == "login" || command == "logout") {
+			switch details.ProtocolPart {
+			case "gateway_logout":
+				fmt.Fprintln(r.err, "无法识别网关注销响应。请先用 ipgw-meta status 核对当前出口状态。")
+			case "cas_login":
+				fmt.Fprintln(r.err, "无法识别统一身份认证页面或响应，暂时无法判断凭据是否有效。")
+			case "gateway_activation":
+				fmt.Fprintln(r.err, "无法识别网关激活响应。请先用 ipgw-meta status 核对当前出口状态。")
+			}
+		} else if code == string(ipgw.CodeInteractionRequired) {
+			if command == "keepalive.run" {
+				fmt.Fprintln(r.err, "保活已退出。请先完成官方人工验证，再重新启动保活。")
+			}
 			r.interactionHelp(details.Interaction)
 		} else if code == string(ipgw.CodeAuthentication) && details.HelpID != "" {
 			r.businessErrorHelp(details.HelpID)
+		} else if code == string(ipgw.CodeSessionConflict) && command == "keepalive.run" {
+			fmt.Fprintln(r.err, "其他账号在线，保活已退出。请先核对账号、出口和认证方式，确需换号时手动使用 login --switch。")
 		} else if code == string(ipgw.CodeSessionConflict) {
 			_, _ = fmt.Fprintln(r.err, "Hint: Another account is currently online. Run 'ipgw-meta login -s' to log it out and switch.")
-		} else if code == string(ipgw.CodeConfig) && strings.Contains(strings.ToLower(err.Error()), "profile") {
+		} else if code == string(ipgw.CodeConfig) && needsProfileHint(command, err) {
 			_, _ = fmt.Fprintln(r.err, "Hint: Run 'ipgw-meta profile add campus --username <ID> --default' to save an account.")
 		} else if code == string(ipgw.CodeNetwork) && isTimeoutFailure(err, message) {
-			r.networkTimeoutHelp()
+			if command != "doctor" {
+				fmt.Fprintln(r.err, "Hint: Run 'ipgw-meta doctor --probe' to check the gateway.")
+			}
+			fmt.Fprintln(r.err, "FAQ:", networkFAQ)
 		}
 	}
 	return exitCode(err)
+}
+
+func needsProfileHint(command string, err error) bool {
+	switch command {
+	case "profile.import", "profile.export", "keepalive.run", "keepalive.systemd":
+		return false
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "profile")
 }
 
 func (r renderer) encode(value any) bool {
@@ -306,13 +347,30 @@ func (r renderer) interactionHelp(interaction *wireInteractionDetails) {
 	}
 }
 
+func keepaliveAdvice(id string) string {
+	switch id {
+	case ipgw.HelpIDArrearage:
+		return "账号欠费，请通过官方渠道充值。"
+	case ipgw.HelpIDReconnect:
+		return "请重连 Wi-Fi 或有线网络，必要时更新 DHCP。"
+	case ipgw.HelpIDDeviceLimit:
+		return "在线设备已达上限，请核对账号并下线不需要的设备。"
+	case ipgw.HelpIDCASCredentials:
+		return "统一认证未接受账号或凭据，请检查 Profile 和凭据来源。"
+	default:
+		return "认证失败，请检查账号、凭据和官方门户。"
+	}
+}
+
 func (r renderer) businessErrorHelp(helpID string) {
 	switch helpID {
-	case "SRUN-ARREARAGE-001":
+	case ipgw.HelpIDCASCredentials:
+		_, _ = fmt.Fprintln(r.err, "Hint: CAS rejected the account or credentials. Check the selected profile and credential source.")
+	case ipgw.HelpIDArrearage:
 		_, _ = fmt.Fprintln(r.err, "Hint: The campus network account appears to be in arrears. Recharge via the official NEU portal, then retry login.")
-	case "SRUN-RECONNECT-001":
-		_, _ = fmt.Fprintln(r.err, "Hint: Reconnect the network interface (or renew DHCP) after recharging, then retry login.")
-	case "SRUN-DEVICE-LIMIT-001":
+	case ipgw.HelpIDReconnect:
+		_, _ = fmt.Fprintln(r.err, "Hint: Reconnect the network interface (or renew DHCP), then retry login.")
+	case ipgw.HelpIDDeviceLimit:
 		_, _ = fmt.Fprintln(r.err, "Hint: Online device limit reached. Run 'ipgw-meta session list' and 'ipgw-meta session kick <id>' to free a slot.")
 	default:
 		return
@@ -334,9 +392,7 @@ func isTimeoutFailure(err error, message string) bool {
 	return errors.As(err, &te) && te.Timeout()
 }
 
-func (r renderer) networkTimeoutHelp() {
-	_, _ = fmt.Fprintln(r.err, "Hint: If a TUN/VPN proxy (e.g. Clash/Mihomo) is enabled, add '*.neu.edu.cn' to DIRECT rules and fake-ip-filter, or disable TUN before retrying.")
-}
+const networkFAQ = "https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/runbooks/tun-troubleshooting.md"
 
 func wireErrorOf(err error) (string, bool, wireErrorDetails) {
 	if errors.Is(err, context.Canceled) {
@@ -424,6 +480,10 @@ func sanitizeWireDetails(code string, details wireErrorDetails) wireErrorDetails
 	case ipgw.CodeAuthentication:
 		clean.HelpID = sanitizeBusinessHelpID(details.HelpID)
 	case ipgw.CodeConfig:
+		if details.LockReason == "busy" || details.LockReason == "unavailable" {
+			clean.LockReason = details.LockReason
+		}
+		clean.Import = details.Import
 		if details.Migration != nil {
 			clean.Migration = details.Migration
 		}
@@ -481,11 +541,14 @@ func sanitizeWireDoctor(value *wireDoctorReport) *wireDoctorReport {
 		if status != "pass" && status != "warn" && status != "fail" {
 			status = "fail"
 		}
-		checks = append(checks, wireDoctorCheck{
-			ID:      chk.ID,
-			Status:  status,
-			Summary: chk.Summary,
-		})
+		clean := wireDoctorCheck{ID: chk.ID, Status: status, Summary: chk.Summary}
+		if chk.ID == "gateway" && status == "fail" {
+			if _, ok := probeAdvice[chk.FailureStage]; ok {
+				clean.FailureStage = chk.FailureStage
+				clean.SuspectedFakeIP = chk.FailureStage == "tcp" && chk.SuspectedFakeIP
+			}
+		}
+		checks = append(checks, clean)
 	}
 	return &wireDoctorReport{
 		Version:    value.Version,
@@ -606,12 +669,7 @@ func sanitizeHelpID(value string) string {
 }
 
 func sanitizeBusinessHelpID(value string) string {
-	switch value {
-	case "SRUN-ARREARAGE-001", "SRUN-RECONNECT-001", "SRUN-DEVICE-LIMIT-001":
-		return value
-	default:
-		return ""
-	}
+	return ipgw.BusinessHelpIDOf(&ipgw.Error{Code: ipgw.CodeAuthentication, Details: ipgw.ErrorDetails{HelpID: value}})
 }
 
 func sanitizeProtocolPart(value string) string {

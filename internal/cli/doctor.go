@@ -11,7 +11,17 @@ import (
 
 	"github.com/UnbalancedCat/ipgw-meta/internal/app"
 	"github.com/UnbalancedCat/ipgw-meta/internal/config"
+	"github.com/UnbalancedCat/ipgw-meta/internal/transport"
 )
+
+var probeAdvice = map[string]string{
+	"dns":           "DNS 解析失败，请检查当前网络的 DNS 配置",
+	"tcp":           "TCP 连接失败，请检查网卡绑定、路由和网关端口",
+	"tls":           "TLS 握手失败，请检查系统时间与证书信任",
+	"http":          "HTTP 响应异常，请检查网关服务和网络策略",
+	"gateway_parse": "网关响应无法解析，请核对客户端版本与协议兼容性",
+	"unknown":       "无法定位失败阶段，请先检查本机配置与网络",
+}
 
 func (r commandRuntime) runDoctor(ctx context.Context, args []string) int {
 	const command = "doctor"
@@ -129,19 +139,12 @@ func (r commandRuntime) runDoctor(ctx context.Context, args []string) int {
 
 			providerCounts := map[config.CredentialProvider]int{}
 			issueCount := 0
-			lookupEnv := r.providerOptions.LookupEnv
-			if lookupEnv == nil {
-				lookupEnv = os.LookupEnv
-			}
 			for _, name := range names {
 				p := cfg.Profiles[name]
 				providerCounts[p.Credential.Provider]++
-				switch p.Credential.Provider {
-				case config.ProviderEnv:
-					if v, ok := lookupEnv(p.Credential.Reference); !ok || v == "" {
-						issueCount++
-					}
-				case config.ProviderFile:
+				// Environment lookups return the secret itself. Only inspect
+				// reference syntax (validated on Load) and file metadata here.
+				if p.Credential.Provider == config.ProviderFile {
 					if err := config.InspectCredentialFile(p.Credential, r.providerOptions.BaseDir); err != nil {
 						issueCount++
 					}
@@ -156,17 +159,20 @@ func (r commandRuntime) runDoctor(ctx context.Context, args []string) int {
 			}
 			summary := fmt.Sprintf("%d profile(s) configured (%s)", len(cfg.Profiles), strings.Join(parts, ", "))
 			if cfg.DefaultProfile != "" {
-				summary += fmt.Sprintf("; default=%s", cfg.DefaultProfile)
+				summary += "; default configured"
+			}
+			if providerCounts[config.ProviderEnv] > 0 {
+				summary += "; env values not checked"
 			}
 			checkStatus := "pass"
 			if issueCount > 0 {
 				checkStatus = "warn"
-				summary += fmt.Sprintf("; %d profile(s) have unset env or unreadable credential file", issueCount)
+				summary += fmt.Sprintf("; %d profile(s) have unreadable credential files", issueCount)
 			}
 			if r.profile != "" {
 				if prof, _, err := cfg.Profile(r.profile); err != nil {
 					checkStatus = "fail"
-					summary = fmt.Sprintf("requested profile %q does not exist", r.profile)
+					summary = "requested profile does not exist"
 					recordFail(configFailure(err))
 				} else {
 					selectedProfile = prof
@@ -241,16 +247,25 @@ func (r commandRuntime) runDoctor(ctx context.Context, args []string) int {
 
 	// 5. Optional anonymous gateway status probe (--probe).
 	if probe {
-		status, probeErr := r.gateway.Status(ctx, app.RequestOptions{Profile: r.profile, BindIP: r.bindIP})
+		probeCtx, trace := transport.WithProbe(ctx)
+		status, probeErr := r.gateway.Status(probeCtx, app.RequestOptions{Profile: r.profile, BindIP: r.bindIP})
 		if probeErr != nil {
 			if ctx.Err() != nil {
 				return r.render.failure(command, ctx.Err())
 			}
-			code, _, _ := wireErrorOf(probeErr)
+			code, _, details := wireErrorOf(probeErr)
+			stage, fake := trace.Failure()
+			if details.ProtocolPart == "gateway_status" {
+				stage, fake = "gateway_parse", false
+			}
+			summary := fmt.Sprintf("%s (%s)", probeAdvice[stage], code)
+			if fake {
+				summary += "。疑似 Fake-IP，请核对分流与 DNS 规则"
+			}
 			report.Checks = append(report.Checks, wireDoctorCheck{
-				ID:      "gateway",
-				Status:  "fail",
-				Summary: fmt.Sprintf("gateway status probe failed (%s)", code),
+				ID:           "gateway",
+				Status:       "fail",
+				FailureStage: stage, SuspectedFakeIP: fake, Summary: summary,
 			})
 			recordFail(probeErr)
 		} else {

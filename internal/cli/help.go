@@ -70,6 +70,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 	case "login":
 		_, _ = fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] login [flags]\n", p.bold("Usage:"))
 		_, _ = fmt.Fprintln(w, "\n通过 HTTPS 登录校园网网关，并严格校验最终在线账号匹配目标学号。")
+		printCredentialHelp(w)
 		renderHelpSection(w, p, "Flags:", []helpEntry{
 			{Left: "-m, --method <password|qr|sms|key>", Right: "认证方式：password（默认）、qr（终端扫码）、sms（短信验证码）、key（官方 ipgw-key）"},
 			{Left: "--qr-provider <neu|wechat>", Right: "扫码渠道：neu（智慧东大 App，默认）或 wechat（企业微信/微信）"},
@@ -101,11 +102,24 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		})
 		return
 
+	case "keepalive":
+		fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] keepalive <run|systemd> --method key|password [--interval SECONDS]\n", p.bold("Usage:"))
+		renderHelpSection(w, p, "Subcommands:", []helpEntry{
+			{Left: "run", Right: "前台保活，使用 env 或受限 file；遇到异账号退出，Ctrl-C 停止且不注销"},
+			{Left: "systemd", Right: "仅在 Linux 打印用户服务模板，不安装或启动服务"},
+		})
+		renderHelpSection(w, p, "Flags:", []helpEntry{
+			{Left: "-m, --method key|password", Right: "必填，须与所选 Profile 托管的凭据类型相符"},
+			{Left: "--interval SECONDS", Right: "检测间隔 15–3600 秒，默认 60 秒"},
+			{Left: "--profile NAME", Right: "省略时使用启动时的默认 Profile"},
+			{Left: "--bind-ip IPv4", Right: "覆盖 Profile 的出口绑定"},
+		})
+		return
 	case "doctor":
 		_, _ = fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] doctor [--probe]\n", p.bold("Usage:"))
 		_, _ = fmt.Fprintln(w, "\n输出脱敏诊断报告（默认纯离线只读，不读取明文凭据；仅显式 --probe 时发起匿名网关状态探测）。")
 		renderHelpSection(w, p, "Flags:", []helpEntry{
-			{Left: "--probe", Right: "额外发起一次匿名只读网关状态探测，用于区分配置问题与网关不可达"},
+			{Left: "--probe", Right: "一次匿名网关探测，定位 DNS、TCP、TLS、HTTP 或网关解析失败"},
 			{Left: "-h, --help", Right: "显示本帮助信息"},
 		})
 		renderHelpSection(w, p, "Examples:", []helpEntry{
@@ -175,8 +189,9 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		return
 
 	case "profile":
-		_, _ = fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] profile <list|show|add|edit|default|remove|migrate> [flags]\n", p.bold("Usage:"))
+		_, _ = fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] profile <list|show|add|edit|default|remove|migrate|export|import> [flags]\n", p.bold("Usage:"))
 		_, _ = fmt.Fprintln(w, "\n管理多账号 profile 与安全凭据引用（YAML 永不保存明文密码或 Key）。")
+		printCredentialHelp(w)
 		renderHelpSection(w, p, "Subcommands:", []helpEntry{
 			{Left: "list", Right: "列出所有已保存的 profile 及默认项"},
 			{Left: "show [NAME]", Right: "查看指定（或默认）profile 详情"},
@@ -185,6 +200,8 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 			{Left: "default NAME", Right: "将已保存的 profile 设为默认账号"},
 			{Left: "remove NAME", Right: "删除 profile 记录（不自动删除外部凭据存储）"},
 			{Left: "migrate [-y|--yes] ...", Right: "事务化迁移旧版 neucn/ipgw JSON 或早期 YAML 配置"},
+			{Left: "export FILE (--profile NAME | --all)", Right: "导出私有 JSON，不含凭据或本机绑定，不覆盖已有文件"},
+			{Left: "import FILE [--skip-existing] [--yes]", Right: "默认预览，--yes 提交，按账号重复指定 --credential NAME=env:VAR|file:ABS|prompt"},
 		})
 		renderHelpSection(w, p, "Examples:", []helpEntry{
 			{Left: "ipgw-meta profile add campus --username 20260001 --default", Right: "用系统 keyring 记住账号并设为默认"},
@@ -192,6 +209,9 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 			{Left: "ipgw-meta profile edit campus --rotate-credential", Right: "在 TTY 中安全轮换 keyring 凭据"},
 			{Left: "ipgw-meta profile default backup", Right: "切换默认账号为 backup"},
 			{Left: "ipgw-meta profile migrate", Right: "交互式预览并迁移旧版配置"},
+			{Left: "ipgw-meta profile export profiles.json --profile campus", Right: "导出单个账号配置"},
+			{Left: "ipgw-meta profile export --all -- -backup.json", Right: "选项可放在文件前后，-- 后仅接一个文件名"},
+			{Left: "ipgw-meta profile import --credential campus=prompt profiles.json --yes", Right: "导入并在登录时交互输入凭据"},
 		})
 		return
 
@@ -231,6 +251,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		{Left: "status", Right: "查询当前在线状态（无参数默认行为）"},
 		{Left: "login [-m password|qr|sms|key] [-s]", Right: "登录校园网网关（支持密码、终端扫码、短信、官方 Key）"},
 		{Left: "logout [-a|--all] [-y|--yes]", Right: "注销当前网关会话，或逐项注销本机全部可用 IPv4 网卡"},
+		{Left: "keepalive <run|systemd>", Right: "前台保活或生成 Linux 用户服务模板"},
 	})
 	renderHelpSection(w, p, "Dashboard Commands (:8800 自助服务):", []helpEntry{
 		{Left: "session <list|kick>", Right: "查看在线设备列表、按 SID 或 -a 批量下线"},
@@ -238,7 +259,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 	})
 	renderHelpSection(w, p, "Network & Profile Commands (网络与多账号):", []helpEntry{
 		{Left: "network <list|scan>", Right: "枚举本地网卡或逐接口探测网关状态"},
-		{Left: "profile <list|show|add|edit|default|remove|migrate>", Right: "管理已记住的多账号与旧配置迁移"},
+		{Left: "profile <list|show|add|edit|default|remove|migrate|export|import>", Right: "管理账号、迁移旧配置与跨机导入导出"},
 		{Left: "doctor [--probe]", Right: "输出脱敏诊断报告（可选 --probe 探测网关连通性）"},
 		{Left: "logo [--style pixel|shade|ascii|all]", Right: "输出彩色终端 Logo 字符画（默认随机风格）"},
 		{Left: "update [--check] [-y]", Right: "检查或原子更新至最新正式版（SHA-256 校验与失败回滚）"},
@@ -323,4 +344,9 @@ func (r commandRuntime) printLegacyCommandHelp(topic string) {
 		{Left: "-V, --version", Right: "显示构建版本并退出"},
 		{Left: "-h, --help", Right: "显示帮助信息"},
 	})
+}
+
+func printCredentialHelp(w io.Writer) {
+	_, _ = fmt.Fprintln(w, "统一身份认证密码（CAS）可用于网关和自助服务。忘记密码 https://pass.neu.edu.cn/tpass/pwd")
+	_, _ = fmt.Fprintln(w, "IPGW Key（网关密钥）仅用于网关登录。获取密钥 https://ipgw.neu.edu.cn/ipgw-key/")
 }

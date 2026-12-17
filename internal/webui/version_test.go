@@ -78,6 +78,7 @@ func TestAuthStatusBuildMetadata(t *testing.T) {
 		sourceBuild bool
 	}{
 		{name: "UI release", version: "ui-v0.1.15-beta", revision: "0123456789ab"},
+		{name: "history rollout", version: "ui-v0.2.0-beta"},
 		{name: "local dev build", version: "dev", sourceBuild: true, revision: "0123456789ab"},
 		{name: "branch build without revision", version: "main", sourceBuild: true},
 		{name: "unspecified build version", sourceBuild: true},
@@ -105,7 +106,10 @@ func TestAuthStatusBuildMetadata(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
 				t.Fatalf("decode auth status: %v", err)
 			}
-			if envelope.Data["core_version"] != "v1.8.1" {
+			if envelope.Data["dev_version"] != "0.1.23-beta" || envelope.Data["history_intro"] != isHistoryIntro(tt.version) {
+				t.Fatal("incorrect development version or history intro")
+			}
+			if envelope.Data["core_version"] != "v1.9.5" {
 				t.Fatalf("unexpected installed core version: %v", envelope.Data["core_version"])
 			}
 			source, hasSource := envelope.Data["source_build"]

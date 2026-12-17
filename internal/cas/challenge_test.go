@@ -148,3 +148,25 @@ func TestChallengeParseErrorsNeverContainResponseContent(t *testing.T) {
 		t.Fatalf("authentication failure parse error leaked response content: %v", err)
 	}
 }
+
+func TestExplicitRejectionTakesPrecedenceAcrossActiveMessages(t *testing.T) {
+	const form = `<form><input name="lt"><input name="execution"></form>`
+	const generic = `<div role="alert">authentication failed</div>`
+	const specific = `<div class="login-error">用户名或密码不正确</div>`
+	for _, tc := range []struct {
+		input string
+		want  AuthenticationFailure
+	}{
+		{form + generic + specific, CredentialsRejected},
+		{form + specific + generic, CredentialsRejected},
+		{form + generic + `<div role="alert">try again</div>`, GenericFailure},
+		{form + generic + `<div hidden>` + specific + `</div>`, GenericFailure},
+		{`{"message":"authentication failed","error":"invalid credential"}`, CredentialsRejected},
+		{`{"message":"invalid credential","error":"authentication failed"}`, CredentialsRejected},
+	} {
+		got, err := ClassifyAuthenticationFailure([]byte(tc.input))
+		if err != nil || got != tc.want {
+			t.Errorf("classification = %d, %v, want %d", got, err, tc.want)
+		}
+	}
+}

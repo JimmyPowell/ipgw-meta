@@ -17,6 +17,8 @@ import (
 
 const maxCredentialBytes = 16 << 10
 
+// ErrEmptyKeyring marks a stored entry with no usable value.
+var ErrEmptyKeyring = errors.New("is empty")
 var ErrUnsupportedProvider = errors.New("credential provider is unsupported")
 
 type PasswordProvider interface {
@@ -121,7 +123,7 @@ func NewPasswordProvider(ref CredentialRef, options ProviderOptions) (PasswordPr
 				return "", fmt.Errorf("read keyring credential %q: %w", ref.Reference, err)
 			}
 			if password == "" {
-				return "", fmt.Errorf("keyring credential %q is empty", ref.Reference)
+				return "", fmt.Errorf("keyring credential %q %w", ref.Reference, ErrEmptyKeyring)
 			}
 			return password, nil
 		}), nil

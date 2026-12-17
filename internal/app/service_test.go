@@ -239,7 +239,7 @@ func TestResolveLoginTargetUsesExactExplicitUsername(t *testing.T) {
 
 func TestLazyPasswordCredentialProviderDoesNotTouchDestinationEarly(t *testing.T) {
 	keyring := &countingKeyring{}
-	provider := lazyPasswordCredentialProvider(
+	provider := ManagedCredentials(
 		config.CredentialRef{Provider: config.ProviderKeyring, Reference: "fixture-account"},
 		config.ProviderOptions{Keyring: keyring},
 	)
@@ -286,5 +286,20 @@ func profileFixture(username, bindIP string, switchPolicy config.SwitchPolicy, e
 		},
 		Network: config.Network{BindIP: bindIP},
 		Switch:  switchPolicy,
+	}
+}
+
+func TestLoginRejectChangedStoredSource(t *testing.T) {
+	cfg := loginTargetTestConfig()
+	old := cfg.Profiles["primary"].Credential
+	opts := LoginOptions{ExpectedUsername: "alice", ExpectedCredential: &old}
+	if _, err := resolveLoginTarget(&cfg, opts); err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.Profiles["primary"]
+	p.Credential.Reference = "NEW_SOURCE"
+	cfg.Profiles["primary"] = p
+	if _, err := resolveLoginTarget(&cfg, opts); err == nil {
+		t.Fatal("accepted changed source")
 	}
 }

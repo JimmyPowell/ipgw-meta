@@ -492,11 +492,8 @@ func writeExclusiveMigrationFile(path string, data []byte) (resultErr error) {
 		return fmt.Errorf("private migration file exceeds %d bytes", maxConfigBytes)
 	}
 	directory := filepath.Dir(path)
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create private migration directory: %w", err)
-	}
-	if err := restrictPrivateDirectory(directory); err != nil {
-		return fmt.Errorf("restrict private migration directory: %w", err)
+	if err := preparePrivateWriteDirectory(directory); err != nil {
+		return fmt.Errorf("prepare private migration directory: %w", err)
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

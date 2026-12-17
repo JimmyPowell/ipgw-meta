@@ -87,11 +87,11 @@ func srunAuthenticationError(reason srun.BusinessFailureReason, message string) 
 	err := newError(CodeAuthentication, message, false, nil)
 	switch reason {
 	case srun.ReasonArrearage:
-		err.Details.HelpID = helpIDArrearage
+		err.Details.HelpID = HelpIDArrearage
 	case srun.ReasonReconnectRequired:
-		err.Details.HelpID = helpIDReconnect
+		err.Details.HelpID = HelpIDReconnect
 	case srun.ReasonDeviceLimit:
-		err.Details.HelpID = helpIDDeviceLimit
+		err.Details.HelpID = HelpIDDeviceLimit
 	}
 	return err
 }

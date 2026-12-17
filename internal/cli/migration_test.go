@@ -224,7 +224,7 @@ func executeMigration(t *testing.T, paths config.Paths, args []string, isTTY boo
 
 func newMigrationFixture(t *testing.T, secret string) (config.Paths, string) {
 	t.Helper()
-	base := t.TempDir()
+	base := filepath.Join(t.TempDir(), "config")
 	paths := config.Paths{
 		BaseDir:                 base,
 		ConfigFile:              filepath.Join(base, "config.yaml"),

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -173,7 +174,8 @@ func (s *Server) handleAccountUsage(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, errStatus, errCode, errMsg, false)
 		return
 	}
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), opts)
+	capture := s.prepareCapture(r, opts.Profile)
+	dash, err := s.openUIDashboard(r.Context(), opts)
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -187,6 +189,7 @@ func (s *Server) handleAccountUsage(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, st, code, msg, retryable)
 		return
 	}
+	capture(records, dash)
 	writeOKJSON(w, http.StatusOK, map[string]any{"page": page, "records": records})
 }
 
@@ -201,7 +204,20 @@ func (s *Server) handleAccountBills(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, errStatus, errCode, errMsg, false)
 		return
 	}
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), opts)
+	requested := opts.Profile
+	scope, err := s.billScope(requested)
+	if err != nil {
+		writeErrorJSON(w, 400, "config", "账号配置不可用", false)
+		return
+	}
+	opts.Profile = scope.profile
+	opts.ExpectedUsername = scope.user
+	if opts.Credentials != nil && opts.BindIP == "" {
+		opts.BindIP = scope.bind
+	}
+	before, loadErr := s.updateHistory(scope, nil)
+	capture := s.prepareCapture(r, opts.Profile)
+	dash, err := s.openUIDashboard(r.Context(), opts)
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -215,7 +231,28 @@ func (s *Server) handleAccountBills(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, st, code, msg, retryable)
 		return
 	}
-	writeOKJSON(w, http.StatusOK, map[string]any{"page": page, "records": records})
+	after, err := s.billScope(requested)
+	if err != nil || after.key != scope.key {
+		writeErrorJSON(w, 409, "config", "账号已变化，请重新查询", false)
+		return
+	}
+	now := time.Now()
+	points := s.observedBills(scope, before.Revision, records, now)
+	if loadErr == nil && before.Enabled && len(points) > 0 {
+		_, loadErr = s.updateHistory(scope, func(h *billHistory) error {
+			if h.Revision != before.Revision || !h.Enabled {
+				return errHistoryChanged
+			}
+			h.merge(points, now)
+			return nil
+		})
+	}
+	data := map[string]any{"page": page, "records": records, "points": points, "queried_at": now.UTC(), "revision": before.Revision}
+	if loadErr != nil {
+		data["history_warning"] = "本地趋势未更新，请重新检查保存设置或存储权限。"
+	}
+	capture(records, dash)
+	writeOKJSON(w, http.StatusOK, data)
 }
 
 func (s *Server) handleAccountRecharges(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +266,8 @@ func (s *Server) handleAccountRecharges(w http.ResponseWriter, r *http.Request) 
 		writeErrorJSON(w, errStatus, errCode, errMsg, false)
 		return
 	}
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), opts)
+	capture := s.prepareCapture(r, opts.Profile)
+	dash, err := s.openUIDashboard(r.Context(), opts)
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -243,6 +281,7 @@ func (s *Server) handleAccountRecharges(w http.ResponseWriter, r *http.Request) 
 		writeErrorJSON(w, st, code, msg, retryable)
 		return
 	}
+	capture(records, dash)
 	writeOKJSON(w, http.StatusOK, map[string]any{"page": page, "records": records})
 }
 
@@ -345,12 +384,20 @@ func (s *Server) syncWindowPreferences() {
 }
 
 func (s *Server) handleKeepAliveRuleUpsert(w http.ResponseWriter, r *http.Request) {
-	var rule KeepAliveRule
-	if err := decodeJSONBody(r, &rule); err != nil {
+	var req struct {
+		KeepAliveRule
+		Authorize bool   `json:"authorize,omitempty"`
+		Binding   string `json:"binding,omitempty"`
+	}
+	if err := decodeJSONBody(r, &req); err != nil {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", "invalid keep-alive rule JSON", false)
 		return
 	}
-	snap, err := s.keepAlive.UpsertRule(rule)
+	intent := saveRule
+	if req.Authorize {
+		intent = authorizeRule
+	}
+	snap, err := s.keepAlive.saveRule(req.KeepAliveRule, intent, req.Binding)
 	if errors.Is(err, errKeepAlivePersistence) {
 		writeErrorJSON(w, http.StatusInternalServerError, "internal", errKeepAlivePersistence.Error(), false)
 		return
@@ -415,6 +462,10 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
+	if !isTrackableReleaseVersion(s.opts.Version) {
+		writeOKJSON(w, http.StatusOK, result)
+		return
+	}
 	uiURL := s.opts.UIReleasesURL
 	if uiURL == "" {
 		uiURL = defaultUIReleasesURL
@@ -438,11 +489,34 @@ type ReleaseNoteItem struct {
 }
 
 type ChangelogResponse struct {
+	Deferred           bool              `json:"deferred,omitempty"`
+	Mode               string            `json:"mode,omitempty"`
+	Claim              string            `json:"claim,omitempty"`
+	Claimed            bool              `json:"claimed_elsewhere,omitempty"`
+	BillingIntro       bool              `json:"billing_intro,omitempty"`
 	CurrentVersion     string            `json:"current_version"`
 	LastSeenVersion    string            `json:"last_seen_version,omitempty"`
 	ShouldShowWhatsNew bool              `json:"should_show_whats_new"`
 	Releases           []ReleaseNoteItem `json:"releases"`
 	Error              string            `json:"error,omitempty"`
+}
+
+// Desktop has a new server per process. A WebUI document claims its own preview.
+func (s *Server) handleDevPreview(w http.ResponseWriter, _ *http.Request) {
+	if s.stateStore.loadErr != nil {
+		writeErrorJSON(w, 500, "intro_unavailable", "请检查本机界面状态文件", false)
+		return
+	}
+	pref := s.stateStore.Preferences()
+	show := !isTrackableReleaseVersion(s.opts.Version) && (pref.DevHistoryPreview == nil || *pref.DevHistoryPreview)
+	if show && !s.introVisible() {
+		writeOKJSON(w, http.StatusOK, map[string]bool{"show": false, "deferred": true})
+		return
+	}
+	if s.opts.Window != nil {
+		show = show && s.previewClaimed.CompareAndSwap(false, true)
+	}
+	writeOKJSON(w, http.StatusOK, map[string]bool{"show": show})
 }
 
 func isTrackableReleaseVersion(ver string) bool {
@@ -461,13 +535,18 @@ func (s *Server) handleUpdateChangelog(w http.ResponseWriter, r *http.Request) {
 	lastSeen := strings.TrimSpace(s.stateStore.LastSeenVersion())
 	onlyCheck := strings.TrimSpace(r.URL.Query().Get("only_check")) == "1"
 
+	historyIntro := isHistoryIntro(currentVersion)
+	if onlyCheck && (r.URL.Query().Get("local") == "1" || historyIntro) {
+		s.checkIntroduction(w, r, currentVersion)
+		return
+	}
 	shouldShow := false
 	if isTrackableReleaseVersion(currentVersion) {
-		if lastSeen == "" {
+		if lastSeen == "" && onlyCheck {
 			// Fresh install: silently record current version without interrupting the user.
 			_ = s.stateStore.SetLastSeenVersion(currentVersion)
 			lastSeen = currentVersion
-		} else if lastSeen != currentVersion {
+		} else if newerUI(currentVersion, lastSeen) {
 			shouldShow = true
 		}
 	}
@@ -479,7 +558,7 @@ func (s *Server) handleUpdateChangelog(w http.ResponseWriter, r *http.Request) {
 		Releases:           []ReleaseNoteItem{},
 	}
 
-	if onlyCheck && !shouldShow {
+	if onlyCheck && (!shouldShow || historyIntro) {
 		writeOKJSON(w, http.StatusOK, resp)
 		return
 	}
@@ -740,19 +819,6 @@ func truncateRunes(s string, maxRunes int) string {
 		return s
 	}
 	return strings.TrimSpace(string(runes[:maxRunes])) + "\n…"
-}
-
-func (s *Server) handleUpdateChangelogSeen(w http.ResponseWriter, _ *http.Request) {
-	currentVersion := strings.TrimSpace(s.opts.Version)
-	if isTrackableReleaseVersion(currentVersion) {
-		if err := s.stateStore.SetLastSeenVersion(currentVersion); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "internal", "failed to persist seen version", false)
-			return
-		}
-	}
-	writeOKJSON(w, http.StatusOK, map[string]any{
-		"last_seen_version": s.stateStore.LastSeenVersion(),
-	})
 }
 
 func fetchUIChangelog(ctx context.Context, rawURL string, limit int) ([]ReleaseNoteItem, error) {
@@ -1023,6 +1089,15 @@ func (s *Server) provisionProfileSecret(reference, secret string) (string, error
 		if relative, err := filepath.Rel(configPath, targetPath); err == nil && relative == "." {
 			return "", errors.New("file credential reference must not target the profile configuration")
 		}
+	}
+	if err := config.EnsurePrivateDirectory(s.opts.ConfigBaseDir); err != nil {
+		return "", err
+	}
+	if err := config.EnsurePrivateDirectory(filepath.Dir(target)); err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(target); !errors.Is(err, os.ErrNotExist) {
+		return "", errors.New("无法创建独立凭据文件")
 	}
 	if err := config.WritePrivateFile(target, []byte(secret)); err != nil {
 		return "", fmt.Errorf("write restricted credential file: %w", err)

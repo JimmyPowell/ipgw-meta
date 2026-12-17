@@ -63,6 +63,10 @@ func (s *recordingDashboardSession) KickAllSessions(context.Context) (ipgw.Sessi
 	return s.kickResult, s.kickErr
 }
 
+func (*recordingDashboardSession) ListDailyTraffic(context.Context) ([]ipgw.DailyTraffic, error) {
+	panic("ordinary CLI queries must not request daily statistics")
+}
+
 func (s *recordingDashboardSession) ListUsageHistory(_ context.Context, req ipgw.PageRequest) ([]ipgw.UsageRecord, error) {
 	s.usageCalls++
 	s.lastPage = req.Page

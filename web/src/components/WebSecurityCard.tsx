@@ -76,16 +76,16 @@ export function WebSecurityCard({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">反向代理与访问安全</h2>
+            <h2 className="text-base font-semibold">反向代理与访问安全</h2>
             {resp?.config_path && (
-              <Badge tone="neutral" className="font-mono text-[10px]">
+              <Badge tone="neutral" className="font-mono text-[0.6875rem]/4">
                 ipgw-web.yaml
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-note text-muted-foreground">
             适配极空间 / 群晖自带远程访问及 Nginx / Caddy 反向代理，保存后立即热生效并持久化到{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-meta">
               {resp?.config_path || "/data/ipgw-web.yaml"}
             </code>
             。
@@ -109,7 +109,7 @@ export function WebSecurityCard({
                   <span>启用反向代理支持</span>
                   {locks?.trust_proxy && <Badge tone="warning">由环境变量锁定</Badge>}
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-note text-muted-foreground">
                   开启后自动识别反代传入的 <code className="font-mono">X-Forwarded-Host</code> 与{" "}
                   <code className="font-mono">X-Forwarded-Proto / Forwarded</code>，解决代理改写 Host 导致的跨域拒绝与 HTTPS 识别问题。
                 </p>
@@ -145,7 +145,7 @@ export function WebSecurityCard({
               <label className="font-medium text-foreground">允许的来源 / 域名白名单（可选）</label>
               {locks?.allowed_origins && <Badge tone="warning">由环境变量锁定</Badge>}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-note text-muted-foreground">
               若代理既改写 Host 又不透传 <code className="font-mono">X-Forwarded-Host</code>，可在此按行填写允许访问的 Origin 或域名（支持通配如{" "}
               <code className="font-mono">https://*.zspace.cn</code> 或 <code className="font-mono">*.example.com</code>，禁止填裸 <code className="font-mono">*</code>）。
             </p>
@@ -166,7 +166,7 @@ export function WebSecurityCard({
                 <span>启用「点击劫持」保护</span>
                 {locks?.clickjacking_protection && <Badge tone="warning">由环境变量锁定</Badge>}
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-note text-muted-foreground">
                 默认开启（输出 <code className="font-mono">X-Frame-Options: DENY</code>）；若通过极空间等 NAS 远程门户以 iframe 嵌入打开被拦截，可按需关闭。
               </p>
             </div>
@@ -178,7 +178,7 @@ export function WebSecurityCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-meta text-muted-foreground">
               优先级：命令行参数 &gt; 环境变量（IPGW_WEB_*）&gt; ipgw-web.yaml
             </span>
             <Button size="sm" onClick={() => void handleSave()} disabled={saving}>

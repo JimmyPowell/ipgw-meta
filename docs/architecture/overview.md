@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-08-28-r2
+revision: 2026-12-17
 ---
 
 # 总体架构
@@ -41,3 +41,11 @@ SDK 是无配置文件、无 profile、无 keyring 决策的状态无关协议�
 `NewClient` 不访问网络。Client 只读操作并发安全，`Login`/`Logout` 在同一个 Client 内串行；每次认证使用独立 Cookie Jar 和 redirect policy，不能修改调用者传入的 Transport 或共享 Client。
 
 相关决策见 [ADR 索引](decisions/README.md)。
+
+## GUI 和 WebUI 的页面及历史读取
+
+[App](../../web/src/App.tsx) 根据鉴权和窗口模式选择入口。[窗口控制器](../../web/src/app/useApplication.ts) 保有页面间共享的状态、会话、事件流和操作，页面通过 [ActivePage](../../web/src/app/ActivePage.tsx) 装载。按需模块只缓存已加载的组件与进行中的加载请求，失败时丢弃请求。历史明细缓存受登录状态、配置、账号、存储和数据版本限制。生产资源通过同一 `go:embed` 目录交付。
+
+[历史查询](../../internal/webui/history_api.go) 在一个读取事务中核对目标账号的存储策略并查询数据。账号列表仍完整汇总。调度、写入和存储恢复独立运行。[同步调度](../../internal/webui/history_sync.go) 仅在全量检查完成且等待版本未变化时清除待重查标记。单账号检查和并发到达的新等待都不能清掉其他任务的重查机会。
+
+本轮保留根模块与桌面模块。SQLite 没有进入 SDK、CLI 的构建依赖，拆分对使用方和发布链的影响见[单账号读取对照](../operations/history-read-benchmarks.md#模块边界)。

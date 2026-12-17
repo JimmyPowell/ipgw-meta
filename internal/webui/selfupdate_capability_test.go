@@ -3,15 +3,21 @@ package webui
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestDetectSelfUpdateCapability(t *testing.T) {
-	docker, resolve, owner, writable, goos, arch := detectDockerFn, resolveExecutableFn, detectLinuxPkgOwnerFn, dirWritableFn, selfUpdateGOOS, selfUpdateGOARCH
+	docker, resolve := detectDockerFn, resolveExecutableFn
+	owner, writable := detectLinuxPkgOwnerFn, installDirWritableFn
+	goos, arch := selfUpdateGOOS, selfUpdateGOARCH
 	t.Cleanup(func() {
-		detectDockerFn, resolveExecutableFn, detectLinuxPkgOwnerFn, dirWritableFn, selfUpdateGOOS, selfUpdateGOARCH = docker, resolve, owner, writable, goos, arch
+		detectDockerFn, resolveExecutableFn = docker, resolve
+		detectLinuxPkgOwnerFn, installDirWritableFn = owner, writable
+		selfUpdateGOOS, selfUpdateGOARCH = goos, arch
 	})
 	for _, tc := range []struct {
 		name, dir, owner, arch, method, reason, errorText string
@@ -41,7 +47,7 @@ func TestDetectSelfUpdateCapability(t *testing.T) {
 				}
 				return tc.owner
 			}
-			dirWritableFn = func(path string) bool {
+			installDirWritableFn = func(path string) bool {
 				if path != dir || tc.owner != "" || tc.method == "unsupported" {
 					t.Fatal("unexpected write check", path)
 				}
@@ -81,5 +87,66 @@ func TestDetectSelfUpdateCapability(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Exercise the real write probe on a directory that cannot hold private config.
+func ordinaryInstallDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(privateTestDir(t), "portable")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Windows inherits the parent DACL. Use a group-writable directory
+	// under the private test root for the equivalent distinction on Unix.
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(dir, 0o770); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if dataDirectoryState(dir) != "invalid" {
+		t.Fatal("fixture should fail private config validation")
+	}
+	return dir
+}
+
+func TestSelfUpdateOrdinaryInstallDirectory(t *testing.T) {
+	docker, resolve, goos, arch := detectDockerFn, resolveExecutableFn, selfUpdateGOOS, selfUpdateGOARCH
+	t.Cleanup(func() {
+		detectDockerFn, resolveExecutableFn, selfUpdateGOOS, selfUpdateGOARCH = docker, resolve, goos, arch
+	})
+	detectDockerFn = func() bool { return false }
+	dir := ordinaryInstallDir(t)
+	for _, tc := range []struct {
+		goos, arch, binary string
+		desktop            bool
+	}{
+		{"windows", "amd64", "ipgw-web.exe", false},
+		{"windows", "amd64", "ipgw-gui.exe", true},
+		{"darwin", "arm64", "IPGW-Meta.app/Contents/MacOS/ipgw-gui", true},
+	} {
+		selfUpdateGOOS, selfUpdateGOARCH = tc.goos, tc.arch
+		resolveExecutableFn = func() (string, error) { return filepath.Join(dir, tc.binary), nil }
+		got := DetectSelfUpdateCapability(tc.desktop)
+		if !got.CanSelfUpdate || got.UpdateMethod != "in_place" || got.InstallDir != dir || got.DisabledReason != "" {
+			t.Errorf("%s: unexpected update capability %+v", tc.binary, got)
+		}
+	}
+	if state, writable := configDirectoryStatus(dir); state != "invalid" || writable {
+		t.Fatal("install check changed the config directory policy")
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatal("probe left files in the install directory", entries, err)
+	}
+	if installDirWritableFn("") {
+		t.Fatal("empty path fell back to the temporary directory")
+	}
+	missing := filepath.Join(dir, "missing")
+	resolveExecutableFn = func() (string, error) { return filepath.Join(missing, "ipgw-web"), nil }
+	if got := DetectSelfUpdateCapability(false); got.CanSelfUpdate || got.DisabledReason != "install_dir_not_writable" {
+		t.Fatalf("missing install directory: %+v", got)
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Fatal("probe created a directory", err)
 	}
 }

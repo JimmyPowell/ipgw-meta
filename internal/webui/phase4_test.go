@@ -14,7 +14,7 @@ import (
 )
 
 func TestPreferencesAndMultiNICKKeepAlivePersistence(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateTestDir(t)
 	srv, err := NewServer(Options{
 		ListenAddr:    "127.0.0.1:8765",
 		ConfigBaseDir: dir,

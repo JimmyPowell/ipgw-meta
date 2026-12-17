@@ -331,7 +331,7 @@ export function MobileBottomDock({
                     <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background/80" />
                   )}
                 </span>
-                <span className="text-[11px] leading-none">{group.label}</span>
+                <span className="text-meta leading-none">{group.label}</span>
               </button>
             );
           })}

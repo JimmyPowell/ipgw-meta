@@ -190,7 +190,7 @@ func TestPlaintextNonLoopbackBlocksSMSAndProfileSecret(t *testing.T) {
 	srv, err := NewServer(Options{
 		ListenAddr:    "0.0.0.0:8765",
 		AdminToken:    token,
-		ConfigBaseDir: t.TempDir(),
+		ConfigBaseDir: privateTestDir(t),
 		Gateway:       &fakeGateway{},
 		Store:         newFakeStore(),
 		Keyring:       newMemoryKeyring(),
@@ -224,7 +224,7 @@ func TestPlaintextNonLoopbackBlocksSMSAndProfileSecret(t *testing.T) {
 }
 
 func TestProfileSecretProvisioningKeyringAndFile(t *testing.T) {
-	baseDir := t.TempDir()
+	baseDir := privateTestDir(t)
 	kr := newMemoryKeyring()
 	store := newFakeStore()
 
@@ -274,7 +274,11 @@ func TestProfileSecretProvisioningKeyringAndFile(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on file upsert, got %d: %s", rec.Code, rec.Body.String())
 	}
-	data, err := os.ReadFile(filepath.Join(baseDir, "secrets", "nas-file.secret"))
+	ref := store.cfg.Profiles["nas-file"].Credential.Reference
+	if !strings.HasPrefix(ref, "secrets/") {
+		t.Fatal("expected private file")
+	}
+	data, err := os.ReadFile(filepath.Join(baseDir, ref))
 	if err != nil || string(data) != fileSecret {
 		t.Fatalf("expected restricted file secret, got err=%v", err)
 	}

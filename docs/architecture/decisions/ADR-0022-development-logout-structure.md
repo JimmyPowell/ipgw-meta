@@ -9,7 +9,7 @@ status: accepted
 
 2026-10-31 维护者已确认完整实施与离线交付。以下边界已批准；在实现、回归与包绑定完成前，不宣称工具已具备新能力。
 
-修复包首次开发 password_core 已通过登录、online 和重复登录；首次注销返回 HTTP 200 后发生 protocol_changed。清理只发出 status 并返回 AlreadyOffline，最后状态为 offline。现有回执不能区分响应体积拒绝与业务解析拒绝，不能证明具体字段形式或第二次注销请求成功。依据见[当前状态](../../upgrade/status.md#status-20261031-password-progress)。
+修复包首次开发 password_core 已通过登录、online 和重复登录；首次注销返回 HTTP 200 后发生 protocol_changed。清理只发出 status 并返回 AlreadyOffline，最后状态为 offline。现有回执不能区分响应体积拒绝与业务解析拒绝，不能证明具体字段形式或第二次注销请求成功。依据见[当前状态](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/upgrade/status.md#status-20261031-password-progress)。
 
 本地旧版固定提交 `5ad8c1fa05102fbcb249e7195f4801563b3d44a5` 的 `pkg/handler/ipgw.go` / DoLogout 与指定归档对应函数均只检查请求错误，未校验业务结果或复核 offline；P1 行为对照（历史归档 `docs/research/auth-baseline-2026-10-29.md`，见 `79ac51a~1`） 已记录此差异。其宽松成功返回不能证明本轮真实响应结构，也不作为放宽 v1 判据的依据。
 

@@ -9,7 +9,7 @@ status: accepted
 
 2026-10-31 维护者批准本工作包：使用现有 Chrome 分工，维护者私密认证并先脱敏，Agent 分析允许的源码/材料；旧版只读比较。批准实施不授权新的真实窗口。
 
-依据是 [ADR-0022](ADR-0022-development-logout-structure.md) 新包一次运行将首次注销失败收敛为完整正文的封装未识别，登录再次成功；当前不能从 other 推断实际格式或成功语义。[当前状态](../../upgrade/status.md#status-20261031-logout-envelope) 保留完整证据边界。
+依据是 [ADR-0022](ADR-0022-development-logout-structure.md) 新包一次运行将首次注销失败收敛为完整正文的封装未识别，登录再次成功；当前不能从 other 推断实际格式或成功语义。[当前状态](https://github.com/UnbalancedCat/ipgw-meta/blob/82e3c4125281ef379e357ca93c4f9e3b0cea9a9d/docs/upgrade/status.md#status-20261031-logout-envelope) 保留完整证据边界。
 
 先核对已加载的网页注销调用链和已有记录，再决定是否需要一次网页登录/注销与三次普通产品只读 status。具体流程、材料投影、授权及停止条件见浏览器注销对照约定（历史归档 `docs/operations/browser-comparison.md`，见 `79ac51a~1`）。不修改 SDK/CLI/JSON/退出码或注销成功判据，不执行旧版或其原始 debug 日志，不延伸旧取键实验的隔离承诺。
 

@@ -1,249 +1,380 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Pencil, Plus, X } from "lucide-react";
-import type { NetworkInterface, ProfileItem } from "../lib/api";
+import { CredentialHelp, CredentialHint } from "./CredentialHelp";
+import { purposeLabels, purposeOf, providerLabels } from "../lib/credentials";
+import type { CredentialPurpose, NetworkInterface, ProfileItem } from "../lib/api";
 import { BindIPField } from "./BindIPField";
-import { Button, Card, Checkbox, Input, Select } from "./ui";
+import { Button, Card, DisclosureChevron, Switch, Input, Select } from "./ui";
 
 export type EditableProvider = "env" | "file" | "keyring" | "prompt";
 
-export function providerHelpText(
-  provider: EditableProvider,
-  runtimeMode?: "desktop" | "docker" | "local_web",
-  secureTransport = true
-): string {
-  switch (provider) {
-    case "keyring":
-      if (runtimeMode === "docker") {
-        return "当前处于 Docker 容器环境，无系统钥匙串服务，建议改用 file（0600 受限文件）或 env（环境变量）。";
-      }
-      return secureTransport
-        ? "keyring 模式：密码加密保存在操作系统钥匙串中，config.yaml 仅保存引用名（零明文）。填密码时引用名可留空自动生成。"
-        : "keyring 模式：当前为非回环明文 HTTP，禁止网页录入密码；请通过本机回环、HTTPS 或 CLI 写入钥匙串。";
-    case "file":
-      return secureTransport
-        ? "file 模式：密码写入 config.yaml 同目录下的 0600 权限受限文件（默认 secrets/<配置名>.secret），config.yaml 仅保存相对路径，适合 Docker / NAS。"
-        : "file 模式：当前为非回环明文 HTTP，禁止网页录入密码；请通过 HTTPS 或在宿主机直接创建 0600 密钥文件。";
-    case "env":
-      return "env 模式：不写入任何本地密钥文件，运行时从指定环境变量（如 IPGW_PASSWORD）读取密码，适合容器编排与 CI 环境。";
-    case "prompt":
-      return "prompt 模式：不托管密码，每次登录或查询自助服务时临时弹窗输入密码（仅在内存中传递，绝不落盘）。";
-  }
-}
-
-export function ProfileEditDialog({
-  open,
-  profile,
-  interfaces,
-  runtimeMode,
-  secureTransport,
-  busy,
-  onSave,
-  onCancel,
-}: {
+type Props = {
+  first?: boolean;
+  reconnect?: boolean;
+  onlineUser?: string;
+  defaultImpact?: string;
   open: boolean;
   profile: ProfileItem | null;
+  syncUser?: string;
+  suggestedName?: string;
   interfaces: NetworkInterface[];
   runtimeMode?: "desktop" | "docker" | "local_web";
   secureTransport: boolean;
+  keyringSync: boolean;
   busy: boolean;
   onSave: (payload: {
     name: string;
     username: string;
     provider: EditableProvider;
+    purpose: CredentialPurpose;
     reference: string;
     secret?: string;
     bind_ip: string;
     set_default: boolean;
   }) => Promise<void>;
   onCancel: () => void;
-}) {
-  const isEdit = profile !== null;
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [provider, setProvider] = useState<EditableProvider>("keyring");
-  const [reference, setReference] = useState("");
-  const [newSecret, setNewSecret] = useState("");
-  const [bindIP, setBindIP] = useState("");
-  const [isDefault, setIsDefault] = useState(true);
+};
 
-  useEffect(() => {
-    if (!open) return;
-    if (profile) {
-      setName(profile.name);
-      setUsername(profile.username);
-      setProvider(profile.credential.provider);
-      setReference(profile.credential.reference || "");
-      setNewSecret("");
-      setBindIP(profile.bind_ip || "");
-      setIsDefault(profile.is_default);
-    } else {
-      setName("");
-      setUsername("");
-      setProvider(runtimeMode === "docker" ? "file" : "keyring");
-      setReference("");
-      setNewSecret("");
-      setBindIP("");
-      setIsDefault(true);
-    }
-  }, [open, profile, runtimeMode]);
+export function ProfileEditDialog(props: Props) {
+  return props.open ? <ProfileForm key={props.profile?.name ?? props.syncUser ?? "new"} {...props} /> : null;
+}
 
-  if (!open) return null;
+type Source = "keep" | "new" | "existing";
 
-  const handleSubmit = async (e: React.FormEvent) => {
+function ProfileForm({
+  reconnect,
+  first,
+  onlineUser,
+  defaultImpact,
+  profile,
+  syncUser,
+  interfaces,
+  suggestedName,
+  runtimeMode,
+  secureTransport,
+  keyringSync,
+  busy,
+  onSave,
+  onCancel,
+}: Props) {
+  const desktop = runtimeMode === "desktop";
+  const [name, setName] = useState(profile?.name ?? suggestedName ?? "campus");
+  const [username, setUsername] = useState(profile?.username ?? syncUser ?? "");
+  const [bindIP, setBindIP] = useState(profile?.bind_ip ?? "");
+  const [isDefault, setDefault] = useState(false);
+  const [advanced, expand] = useState(Boolean(profile || syncUser));
+  const [provider, setProvider] = useState<EditableProvider>(
+    profile?.credential.provider ??
+      (syncUser
+        ? keyringSync || (desktop && reconnect)
+          ? "keyring"
+          : "file"
+        : desktop
+          ? "keyring"
+          : "prompt"),
+  );
+  const [source, setSource] = useState<Source>(profile ? "keep" : secureTransport ? "new" : "existing");
+  const [purpose, setPurpose] = useState<CredentialPurpose>(
+    profile
+      ? purposeOf(profile)
+      : syncUser || (source === "new" && provider !== "prompt")
+        ? "password"
+        : "unknown",
+  );
+  const [reference, setReference] = useState(profile?.credential.reference ?? "");
+  const [secret, setSecret] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState("");
+  const stored = provider !== "prompt";
+  const writing = stored && source === "new";
+  const needsConsent = Boolean(syncUser && source === "existing");
+  const unavailable = profile?.purpose_unavailable;
+  const providers = (Object.keys(providerLabels) as EditableProvider[]).filter((p) => {
+    if (syncUser)
+      return p === "env" || p === "file" || (p === "keyring" && (keyringSync || (desktop && reconnect)));
+    return runtimeMode !== "docker" || p !== "keyring" || profile?.credential.provider === "keyring";
+  });
+
+  function clearInput() {
+    setSecret("");
+    setError("");
+    setConfirmed(false);
+    if (!writing && !syncUser) setPurpose("unknown");
+  }
+
+  function changeSource(next: Source, kind: EditableProvider = provider) {
+    clearInput();
+    setSource(next);
+    setProvider(kind);
+    setReference(next === "keep" ? (profile?.credential.reference ?? "") : "");
+    setPurpose(
+      kind === "prompt" || unavailable
+        ? "unknown"
+        : syncUser
+          ? "password"
+          : next === "keep" && profile && profile.username === username.trim()
+            ? purposeOf(profile)
+            : next === "new"
+              ? purpose === "key"
+                ? "key"
+                : "password"
+              : "unknown",
+    );
+  }
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const resolvedName = (profile ? profile.name : name).trim();
-    if (!resolvedName) return;
+    if (busy) return;
+    if (!username.trim()) return setError("请填写学号或工号。");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name.trim())) {
+      expand(true);
+      return setError("配置名限 1–64 位，以字母或数字开头，可包含点、下划线和短横线。");
+    }
+    if (writing && (!secureTransport || !secret)) return setError("请填写新凭据，或选择使用已有引用。");
+    if (stored && !writing && !reference.trim()) return setError("请填写" + referenceLabel + "。");
+    if (needsConsent && !confirmed) return setError("请确认已有引用保存的是统一身份认证密码。");
+    setError("");
     await onSave({
-      name: resolvedName,
+      name: name.trim(),
       username: username.trim(),
       provider,
-      reference: reference.trim(),
-      secret: provider === "env" || provider === "prompt" ? undefined : newSecret || undefined,
+      purpose: stored ? purpose : "unknown",
+      reference: !stored || writing ? "" : reference.trim(),
+      secret: writing ? secret : undefined,
       bind_ip: bindIP.trim(),
       set_default: isDefault,
     });
-  };
+  }
 
+  const referenceLabel =
+    provider === "env" ? "环境变量名" : provider === "file" ? "受限文件路径" : "钥匙串引用名";
+  const changing =
+    profile &&
+    (username.trim() !== profile.username ||
+      source !== "keep" ||
+      purposeOf(profile) !== purpose ||
+      bindIP.trim() !== (profile.bind_ip ?? ""));
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="账号配置"
+    >
       <Card className="w-full sm:max-w-lg rounded-t-2xl rounded-b-none sm:rounded-xl p-5 safe-bottom-sheet sm:pb-5 max-h-[88dvh] overflow-y-auto space-y-4">
-        <div className="mx-auto -mt-1 mb-1 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" />
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            {isEdit ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            <span>{isEdit ? `编辑账号配置 · ${profile.name}` : "新增账号配置"}</span>
-          </div>
-          <Button variant="ghost" size="icon" onClick={onCancel} title="关闭">
-            <X className="h-4 w-4" />
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            {profile ? <Pencil size={16} /> : <Plus size={16} />}
+            {profile
+              ? "编辑账号配置 · " + profile.name
+              : reconnect
+                ? "添加重连配置"
+                : syncUser
+                  ? "添加同步配置"
+                  : "新增账号配置"}
+          </h2>
+          <Button variant="ghost" size="icon" onClick={onCancel} disabled={busy} aria-label="关闭">
+            <X size={16} />
           </Button>
         </div>
-
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-muted-foreground">
-                {isEdit ? "配置名（不可更改）" : "配置名"}
-              </label>
-              <Input
-                placeholder="如 campus"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                disabled={isEdit}
-                className={isEdit ? "opacity-70" : undefined}
-                required
-              />
+        <form onSubmit={submit} className="space-y-3 text-xs" noValidate>
+          <div className="space-y-1">
+            <div className="flex justify-between">
+              <label htmlFor="profile-user">学号 / 工号</label>
+              {!profile && !syncUser && onlineUser && (
+                <button
+                  type="button"
+                  className="inline-action"
+                  onClick={() => {
+                    setUsername(onlineUser);
+                    clearInput();
+                  }}
+                >
+                  使用当前在线账号
+                </button>
+              )}
             </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-muted-foreground">学号 / 工号</label>
-              <Input
-                placeholder="如 20260001"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-medium text-muted-foreground">凭据托管方式</label>
-              <Select
-                value={provider}
-                onValueChange={(v) => setProvider(v as EditableProvider)}
-                options={[
-                  {
-                    value: "keyring",
-                    label: "keyring（系统钥匙串）",
-                    description: runtimeMode === "docker" ? "Docker 不可用" : "推荐桌面端",
-                  },
-                  {
-                    value: "file",
-                    label: "file（0600 密钥文件）",
-                    description: "推荐 Docker / NAS",
-                  },
-                  {
-                    value: "env",
-                    label: "env（环境变量）",
-                    description: "运行时读取环境变量",
-                  },
-                  {
-                    value: "prompt",
-                    label: "prompt（每次临时输入）",
-                    description: "不保存密码",
-                  },
-                ]}
-                className="w-full"
-              />
-            </div>
-
-            {provider !== "prompt" && (
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  {provider === "env"
-                    ? "环境变量名"
-                    : provider === "keyring"
-                    ? "钥匙串引用名"
-                    : "密钥文件相对路径"}
-                </label>
-                <Input
-                  placeholder={
-                    provider === "env"
-                      ? "如 IPGW_PASSWORD"
-                      : provider === "keyring"
-                      ? "留空则在填新密码时自动生成"
-                      : "如 secrets/campus.secret"
-                  }
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  required={provider === "env" || !newSecret}
-                />
-              </div>
-            )}
-
-            {provider !== "env" && provider !== "prompt" && (
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  {isEdit ? "更新密码（可选，不回显旧密码）" : "直接录入密码（可选）"}
-                </label>
-                <Input
-                  type="password"
-                  placeholder={
-                    secureTransport
-                      ? isEdit
-                        ? "留空则保留原托管密码"
-                        : "可选：写入托管存储，零明文"
-                      : "非安全 HTTP 下禁止录入"
-                  }
-                  value={newSecret}
-                  onChange={(e) => setNewSecret(e.target.value)}
-                  disabled={!secureTransport}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1 md:col-span-2">
-              <label className="text-[11px] font-medium text-muted-foreground">绑定出站 IPv4</label>
-              <BindIPField value={bindIP} onChange={setBindIP} interfaces={interfaces} disabled={busy} />
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            {providerHelpText(provider, runtimeMode, secureTransport)}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <Checkbox
-              id="edit-profile-default"
-              checked={isDefault}
-              onCheckedChange={setIsDefault}
-              label="设为默认 Profile"
+            <Input
+              id="profile-user"
+              value={username}
+              readOnly={!!syncUser}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                clearInput();
+              }}
             />
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={busy}>
-                取消
-              </Button>
-              <Button type="submit" size="sm" disabled={busy}>
-                {isEdit ? "保存修改" : "保存配置"}
-              </Button>
+          </div>
+          {stored && (
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1">
+                凭据用途 <CredentialHelp desktop={desktop} />
+              </div>
+              <Select
+                ariaLabel="凭据用途"
+                value={purpose}
+                disabled={!!syncUser || !!unavailable}
+                className="w-full"
+                options={Object.entries(purposeLabels)
+                  .filter(([v]) => !writing || !!unavailable || v !== "unknown")
+                  .map(([value, label]) => ({ value, label }))}
+                onValueChange={(value) => {
+                  setPurpose(value as CredentialPurpose);
+                  setSecret("");
+                  setError("");
+                }}
+              />
+              <CredentialHint purpose={purpose} desktop={desktop} />
             </div>
+          )}
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1">
+              保存方式 {!stored && <CredentialHelp desktop={desktop} />}
+            </div>
+            <Select
+              ariaLabel="保存方式"
+              value={provider}
+              className="w-full"
+              options={providers.map((value) => ({
+                value,
+                label: providerLabels[value],
+                description: value,
+              }))}
+              onValueChange={(v) =>
+                changeSource(
+                  v === profile?.credential.provider
+                    ? "keep"
+                    : v === "env" || !secureTransport
+                      ? "existing"
+                      : "new",
+                  v as EditableProvider,
+                )
+              }
+            />
+          </div>
+          {!stored && <p className="text-muted-foreground">登录时选择方式，不保存密码或 Key。</p>}
+          {stored && (
+            <>
+              {source === "keep" && (
+                <div className="break-all text-muted-foreground">保留当前引用 · {reference}</div>
+              )}
+              {writing && (
+                <label className="block space-y-1">
+                  <span>{purpose === "unknown" ? "新凭据" : purposeLabels[purpose]}</span>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    value={secret}
+                    disabled={!secureTransport}
+                    onChange={(e) => setSecret(e.target.value)}
+                  />
+                </label>
+              )}
+              {source === "existing" && (
+                <label className="block space-y-1">
+                  <span>{referenceLabel}</span>
+                  <Input
+                    value={reference}
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setReference(e.target.value);
+                      clearInput();
+                    }}
+                  />
+                </label>
+              )}
+              <div className="flex gap-4 flex-wrap">
+                {provider !== "env" &&
+                  secureTransport &&
+                  !writing &&
+                  !(runtimeMode === "docker" && provider === "keyring") && (
+                    <button className="inline-action" type="button" onClick={() => changeSource("new")}>
+                      输入新凭据
+                    </button>
+                  )}
+                {source !== "existing" && (
+                  <button className="inline-action" type="button" onClick={() => changeSource("existing")}>
+                    使用已有{referenceLabel}
+                  </button>
+                )}
+                {profile && source !== "keep" && (
+                  <button
+                    className="inline-action"
+                    type="button"
+                    onClick={() => changeSource("keep", profile.credential.provider)}
+                  >
+                    保留当前凭据
+                  </button>
+                )}
+              </div>
+              {needsConsent && (
+                <label className="flex gap-2 items-center">
+                  <Switch ariaLabel="确认已有凭据用途" checked={confirmed} onCheckedChange={setConfirmed} />
+                  此引用保存的是统一身份认证密码
+                </label>
+              )}
+              <div className="rounded-lg bg-muted/50 p-3 text-muted-foreground leading-relaxed">
+                {!secureTransport && <p>请通过 HTTPS 或本机回环地址输入新凭据。</p>}
+                {provider === "file" && (
+                  <p>
+                    受限文件保存在{desktop ? "本机" : "服务端"}，内容未加密。
+                    {writing && "将在配置目录的 secrets 下创建独立文件。"}
+                  </p>
+                )}
+                {provider === "keyring" && (
+                  <p>
+                    使用{desktop ? "本机" : "服务端"}系统钥匙串。
+                    {!keyringSync && "仅 Windows 桌面版支持钥匙串自动同步。"}
+                  </p>
+                )}
+                {provider === "env" && <p>只填写运行端的环境变量名，不要填写凭据内容。</p>}
+                {unavailable ? (
+                  <p>本机用途记录不可用，请先修复后再确认。</p>
+                ) : purpose === "password" ? (
+                  <p>支持静默读取时，首页和设备页可按需查询。自动重连和账单同步需另行开启。</p>
+                ) : (
+                  purpose === "key" && <p>仅用于网关登录。查询账单和设备请扫码或临时输入密码。</p>
+                )}
+              </div>
+            </>
+          )}
+          <details open={advanced} onToggle={(e) => expand(e.currentTarget.open)} className="space-y-2">
+            <summary className="disclosure py-1">
+              <DisclosureChevron /> 更多选项 · {name || "配置名"}
+            </summary>
+            <label className="block space-y-1">
+              <span>配置名</span>
+              <Input value={name} disabled={!!profile} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <div>绑定出站 IPv4</div>
+            <BindIPField value={bindIP} onChange={setBindIP} interfaces={interfaces} disabled={busy} />
+            {!syncUser &&
+              (profile?.is_default ? (
+                <span>当前默认</span>
+              ) : first ? (
+                <span>首个配置将设为默认</span>
+              ) : (
+                <label className="flex items-center gap-2">
+                  <Switch ariaLabel="设为默认配置" checked={isDefault} onCheckedChange={setDefault} />
+                  设为默认配置
+                </label>
+              ))}
+            {isDefault && defaultImpact && <p className="text-amber-600">{defaultImpact}</p>}
+          </details>
+          {changing && (
+            <p className="text-amber-600">更换账号、凭据、用途或出口可能暂停相关后台任务，需要重新授权。</p>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={busy}>
+              取消
+            </Button>
+            <Button type="submit" size="sm" disabled={busy}>
+              {profile ? "保存修改" : "保存配置"}
+            </Button>
           </div>
         </form>
       </Card>

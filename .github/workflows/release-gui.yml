@@ -8,17 +8,25 @@ on:
     paths:
       - "desktop/**"
       - "cmd/ipgw-web/**"
+      - "scripts/build-windows-ui.py"
+      - "scripts/test_windows_ui.py"
       - "internal/webui/**"
       - "web/**"
       - "assets/logo.png"
       - "assets/logo-256.png"
       - "install-ui.sh"
       - "install-ui.ps1"
+      - ".github/release-notes/ui-release.md.tmpl"
+      - "scripts/render-ui-notes.py"
+      - "scripts/test_release_notes.py"
       - ".github/workflows/release-gui.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  UI_VERSION: ${{ startsWith(github.ref, 'refs/tags/ui-v') && github.ref_name || 'dev' }}
 
 jobs:
   build-frontend:
@@ -26,6 +34,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - name: Check bundled notes before packaging
+        if: startsWith(github.ref, 'refs/tags/ui-v')
+        run: python3 scripts/render-ui-notes.py "$UI_VERSION" > /dev/null
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
@@ -81,23 +92,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: desktop/go.mod
-      - name: Embed Windows icon & version metadata
-        if: matrix.goos == 'windows'
-        shell: pwsh
-        run: |
-          go run github.com/tc-hib/go-winres@v0.3.3 make --in desktop/winres/winres.json --out desktop/rsrc --arch amd64
       - name: Test & package ipgw-gui (Windows)
         if: matrix.goos == 'windows'
         shell: pwsh
         run: |
           $env:CGO_ENABLED = "0"
-          $ver = "${{ github.ref_name }}"
-          $ldflags = "-s -w -H windowsgui -X main.version=$ver"
-          Push-Location desktop
-          go test -v ./...
-          New-Item -ItemType Directory -Force -Path ../dist/pkg-win | Out-Null
-          go build -trimpath -ldflags $ldflags -o ../dist/pkg-win/ipgw-gui.exe .
-          Pop-Location
+          go test -C desktop -v ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B -m unittest discover -s scripts -p test_windows_ui.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -X utf8 scripts/build-windows-ui.py --component gui --version "$env:UI_VERSION" --out-dir dist/pkg-win
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item LICENSE dist/pkg-win/LICENSE
           Compress-Archive -Path dist/pkg-win/* -DestinationPath "dist/${{ matrix.archive }}" -Force
       - name: Test & package ipgw-gui (macOS)
@@ -110,7 +115,7 @@ jobs:
           else
             VER="0.0.0-dev"
           fi
-          LDFLAGS="-s -w -X main.version=${GITHUB_REF_NAME}"
+          LDFLAGS="-s -w -X main.version=${UI_VERSION}"
           (cd desktop && go test -v ./... && go build -trimpath -ldflags "${LDFLAGS}" -o ../dist/ipgw-gui .)
           mkdir -p dist/IPGW-Meta.app/Contents/MacOS dist/IPGW-Meta.app/Contents/Resources dist/icon.iconset
           cp dist/ipgw-gui dist/IPGW-Meta.app/Contents/MacOS/ipgw-gui
@@ -130,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/pkg-linux
-          LDFLAGS="-s -w -X main.version=${GITHUB_REF_NAME}"
+          LDFLAGS="-s -w -X main.version=${UI_VERSION}"
           (cd desktop && go test -v ./... && go build -trimpath -ldflags "${LDFLAGS}" -o ../dist/pkg-linux/ipgw-gui .)
           cp desktop/packaging/linux/ipgw-meta.desktop dist/pkg-linux/ipgw-meta.desktop
           cp assets/logo-256.png dist/pkg-linux/ipgw-meta.png
@@ -232,8 +237,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/web-out
-          go run github.com/tc-hib/go-winres@v0.3.3 make --in cmd/ipgw-web/winres/winres.json --out cmd/ipgw-web/rsrc --arch amd64
-          LDFLAGS="-s -w -X main.version=${GITHUB_REF_NAME}"
+          LDFLAGS="-s -w -X main.version=${UI_VERSION}"
 
           for target in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
             GOOS="${target%/*}"
@@ -243,10 +247,12 @@ jobs:
             BIN="ipgw-web"
             if [[ "$GOOS" == "windows" ]]; then
               BIN="ipgw-web.exe"
+              python3 scripts/build-windows-ui.py --component web --version "$UI_VERSION" --out-dir "$STAGE"
+            else
+              CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
+                -ldflags "${LDFLAGS}" \
+                -o "${STAGE}/${BIN}" ./cmd/ipgw-web
             fi
-            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
-              -ldflags "${LDFLAGS}" \
-              -o "${STAGE}/${BIN}" ./cmd/ipgw-web
             cp LICENSE "${STAGE}/LICENSE"
             if [[ "$GOOS" == "windows" ]]; then
               (cd "$STAGE" && zip -q "../../dist/web-out/ipgw-web-${GOOS}-${GOARCH}.zip" "$BIN" LICENSE)
@@ -289,11 +295,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VER="${GITHUB_REF_NAME#ui-v}"
-          sed -e "s|__TAG__|${GITHUB_REF_NAME}|g" -e "s|__VER__|${VER}|g" \
-            .github/release-notes/ui-release.md.tmpl > release-assets/NOTES.md
+          python3 scripts/render-ui-notes.py "$GITHUB_REF_NAME" > release-assets/NOTES.md
           EXTRA_FLAGS=()
-          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+          if [[ "${GITHUB_REF_NAME#ui-v}" == *-* ]]; then
             EXTRA_FLAGS+=(--prerelease)
           fi
           gh release create "${GITHUB_REF_NAME}" \

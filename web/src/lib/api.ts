@@ -43,7 +43,10 @@ export interface AuthStatus {
   authenticated: boolean;
   secure_credential_transport: boolean;
   desktop_mode?: boolean;
+  keyring_sync?: boolean;
   version: string;
+  dev_version?: string;
+  history_intro?: boolean;
   core_version?: string;
   source_build?: boolean;
   build_revision?: string;
@@ -62,6 +65,7 @@ export interface Preferences {
   default_qr_provider: QRProvider;
   log_level?: LogLevel;
   auto_check_update?: boolean;
+  dev_history_preview?: boolean;
   confirm_before_logout?: boolean;
   window_mode?: "full" | "mini";
   mini_always_on_top?: boolean;
@@ -85,6 +89,11 @@ export interface ReleaseNoteItem {
 }
 
 export interface ChangelogResponse {
+  mode?: "upgrade" | "existing" | "fresh";
+  claim?: string;
+  claimed_elsewhere?: boolean;
+  deferred?: boolean;
+  billing_intro?: boolean;
   current_version: string;
   last_seen_version?: string;
   should_show_whats_new: boolean;
@@ -103,6 +112,7 @@ export interface SystemInfo {
   config_file: string;
   state_file: string;
   log_dir: string;
+  data_directory_state?: "ready" | "invalid" | "uninitialized" | "unavailable";
   data_writable: boolean;
   auth_required: boolean;
   secure_credential_transport: boolean;
@@ -140,7 +150,20 @@ export interface ConfigBackup {
   keepalive_rules?: KeepAliveRule[];
 }
 
+export type CredentialPurpose = "password" | "key" | "unknown";
+
+export interface ProfileChange {
+  cleanup_warning?: boolean;
+  history_sync?: "paused" | "archived";
+  history_account?: string;
+  reconnect_paused?: boolean;
+}
+
 export interface ProfileItem {
+  purpose?: CredentialPurpose;
+  binding?: string;
+  keyring_sync?: boolean;
+  purpose_unavailable?: boolean;
   name: string;
   username: string;
   credential: {
@@ -153,7 +176,13 @@ export interface ProfileItem {
   is_default: boolean;
 }
 
+export interface AuthRecovery {
+  state: "missing" | "corrupt" | "unavailable";
+  revision?: string;
+}
+
 export interface ProfilesResponse {
+  auth_recovery?: AuthRecovery;
   default_profile: string;
   profiles: ProfileItem[];
 }
@@ -211,6 +240,8 @@ export type KeepAliveState =
   | "error";
 
 export interface KeepAliveRuleStatus {
+  pause_reason?: string;
+  wake_retry?: boolean;
   rule: KeepAliveRule;
   state: KeepAliveState;
   username?: string;
@@ -218,6 +249,9 @@ export interface KeepAliveRuleStatus {
   last_check_at?: string;
   next_check_at?: string;
   last_error_code?: string;
+  last_help_id?: string;
+  lock_reason?: "busy" | "unavailable" | "duplicate_rule";
+  conflict_rule_id?: string;
   last_message?: string;
   consecutive_failures: number;
 }
@@ -279,28 +313,6 @@ export interface SMSLoginStatus {
   message?: string;
 }
 
-export interface UsageRecord {
-  started_at: string;
-  ended_at: string;
-  ip: string;
-  traffic_bytes: number;
-  duration_seconds: number;
-}
-
-export interface BillRecord {
-  id: string;
-  cost?: Money | null;
-  traffic_bytes: number;
-  duration_seconds: number;
-  date: string;
-}
-
-export interface RechargeRecord {
-  id: string;
-  amount?: Money | null;
-  paid_at: string;
-}
-
 export interface NetworkInterface {
   name: string;
   index: number;
@@ -338,6 +350,7 @@ interface ApiEnvelope<T> {
     code: string;
     message: string;
     retryable?: boolean;
+    succeeded?: number;
   };
 }
 
@@ -367,52 +380,90 @@ export class ApiError extends Error {
   code: string;
   status: number;
   retryable: boolean;
+  succeeded: number;
 
-  constructor(code: string, message: string, status: number, retryable = false) {
+  constructor(code: string, message: string, status: number, retryable = false, succeeded = 0) {
     super(message);
     this.code = code;
     this.status = status;
     this.retryable = retryable;
+    this.succeeded = succeeded;
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+const newHistoryWindow = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
+export let historyWindow = newHistoryWindow();
+export function renewHistoryWindow() {
+  historyWindow = newHistoryWindow();
+}
+
+function send(path: string, init: RequestInit | undefined, session: string) {
+  return fetch(path, {
     credentials: "same-origin",
+    ...init,
     headers: {
       "Content-Type": "application/json",
+      "X-History-Window": session,
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
+}
 
+function requireCurrentSession(session: string) {
+  if (session !== historyWindow) throw new ApiError("session_changed", "管理会话已变化，请重试", 0);
+}
+
+async function readEnvelope<T>(res: Response, session: string): Promise<T> {
   const body = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
+  // A late response from an expired window must never end the new session.
+  requireCurrentSession(session);
+  if (res.status === 401 && body?.error?.code === "unauthorized") {
+    renewHistoryWindow();
+    window.dispatchEvent(new Event("ipgw-session-ended"));
+  }
   if (!res.ok || !body?.ok) {
     throw new ApiError(
       body?.error?.code ?? "http_error",
       body?.error?.message ?? `HTTP ${res.status}`,
       res.status,
-      Boolean(body?.error?.retryable)
+      Boolean(body?.error?.retryable),
+      body?.error?.succeeded,
     );
   }
   return body.data as T;
 }
 
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const session = historyWindow;
+  return readEnvelope<T>(await send(path, init, session), session);
+}
+
+export async function requestBlob(path: string, init: RequestInit): Promise<Blob> {
+  const session = historyWindow;
+  const response = await send(path, init, session);
+  if (!response.ok) return readEnvelope<never>(response, session);
+  const blob = await response.blob();
+  requireCurrentSession(session);
+  return blob;
+}
+
+async function changeSession(init: RequestInit) {
+  const result = await request<{ authenticated: boolean }>("/api/v1/auth/session", init);
+  renewHistoryWindow();
+  return result;
+}
+
+// Public per-page correlation tag. Independent of the management and history sessions.
+export const statusWindow = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+
 export const api = {
   authStatus: () => request<AuthStatus>("/api/v1/auth/status"),
-  loginSession: (token: string) =>
-    request<{ authenticated: boolean }>("/api/v1/auth/session", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    }),
-  logoutSession: () =>
-    request<{ authenticated: boolean }>("/api/v1/auth/session", {
-      method: "DELETE",
-    }),
-
+  loginSession: (token: string) => changeSession({ method: "POST", body: JSON.stringify({ token }) }),
+  logoutSession: () => changeSession({ method: "DELETE" }),
   status: (profile?: string) => {
     const q = profile ? `?profile=${encodeURIComponent(profile)}` : "";
-    return request<GatewayStatus>(`/api/v1/status${q}`);
+    return request<GatewayStatus>(`/api/v1/status${q}`, { headers: { "X-Status-Window": String(statusWindow) } });
   },
   login: (params: {
     profile?: string;
@@ -444,6 +495,10 @@ export const api = {
 
   listProfiles: () => request<ProfilesResponse>("/api/v1/profiles"),
   upsertProfile: (payload: {
+    create_only?: boolean;
+    default_if_first?: boolean;
+    binding?: string;
+    purpose?: CredentialPurpose;
     name: string;
     username: string;
     provider: "keyring" | "env" | "file" | "prompt";
@@ -454,24 +509,34 @@ export const api = {
     qr_provider?: QRProvider | "";
     set_default?: boolean;
   }) =>
-    request<{ name: string; reference?: string }>("/api/v1/profiles", {
+    request<ProfileChange & { name: string; reference?: string }>("/api/v1/profiles", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  deleteProfile: (name: string) =>
-    request<{ deleted: string }>(`/api/v1/profiles/${encodeURIComponent(name)}`, {
+  resetProfilePurposes: (revision: string) =>
+    request<{ reset: true }>("/api/v1/profiles/purpose/reset", {
+      method: "POST",
+      body: JSON.stringify({ revision, confirm: true }),
+    }),
+  setProfilePurpose: (name: string, binding: string, purpose: CredentialPurpose) =>
+    request<ProfileChange & { name: string }>("/api/v1/profiles/purpose", {
+      method: "POST",
+      body: JSON.stringify({ name, binding, purpose }),
+    }),
+  deleteProfile: (name: string, successor = "") =>
+    request<ProfileChange & { deleted: string }>(`/api/v1/profiles/${encodeURIComponent(name)}?successor=${encodeURIComponent(successor)}`, {
       method: "DELETE",
     }),
   setDefaultProfile: (name: string) =>
-    request<{ default_profile: string }>(`/api/v1/profiles/${encodeURIComponent(name)}/default`, {
+    request<ProfileChange & { default_profile: string }>(`/api/v1/profiles/${encodeURIComponent(name)}/default`, {
       method: "POST",
     }),
 
-  listSessions: (profile?: string, password?: string) => {
-    if (password) {
+  listSessions: (profile?: string, password?: string, automatic = false) => {
+    if (password || automatic) {
       return request<{ sessions: OnlineSession[] }>("/api/v1/sessions", {
         method: "POST",
-        body: JSON.stringify({ profile: profile ?? "", password }),
+        body: JSON.stringify({ profile: profile ?? "", password, automatic: automatic || undefined }),
       });
     }
     const q = profile ? `?profile=${encodeURIComponent(profile)}` : "";
@@ -489,11 +554,11 @@ export const api = {
       body: JSON.stringify(params),
     }),
 
-  accountSummary: (profile?: string, password?: string) => {
-    if (password) {
+  accountSummary: (profile?: string, password?: string, automatic = false) => {
+    if (password || automatic) {
       return request<AccountSummary>("/api/v1/account/summary", {
         method: "POST",
-        body: JSON.stringify({ profile: profile ?? "", password }),
+        body: JSON.stringify({ profile: profile ?? "", password, automatic: automatic || undefined }),
       });
     }
     const q = profile ? `?profile=${encodeURIComponent(profile)}` : "";
@@ -513,7 +578,7 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(cfg),
     }),
-  upsertKeepAliveRule: (rule: KeepAliveRule) =>
+  upsertKeepAliveRule: (rule: KeepAliveRule & { authorize?: boolean; binding?: string }) =>
     request<KeepAliveSnapshot>("/api/v1/keepalive/rules", {
       method: "POST",
       body: JSON.stringify(rule),
@@ -604,37 +669,6 @@ export const api = {
       body: JSON.stringify(params),
     }),
 
-  accountUsage: (page: number, profile?: string, password?: string) => {
-    const q = `?page=${page}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`;
-    if (password) {
-      return request<{ page: number; records: UsageRecord[] }>(`/api/v1/account/usage${q}`, {
-        method: "POST",
-        body: JSON.stringify({ profile: profile ?? "", password }),
-      });
-    }
-    return request<{ page: number; records: UsageRecord[] }>(`/api/v1/account/usage${q}`);
-  },
-  accountBills: (page: number, profile?: string, password?: string) => {
-    const q = `?page=${page}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`;
-    if (password) {
-      return request<{ page: number; records: BillRecord[] }>(`/api/v1/account/bills${q}`, {
-        method: "POST",
-        body: JSON.stringify({ profile: profile ?? "", password }),
-      });
-    }
-    return request<{ page: number; records: BillRecord[] }>(`/api/v1/account/bills${q}`);
-  },
-  accountRecharges: (page: number, profile?: string, password?: string) => {
-    const q = `?page=${page}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`;
-    if (password) {
-      return request<{ page: number; records: RechargeRecord[] }>(`/api/v1/account/recharges${q}`, {
-        method: "POST",
-        body: JSON.stringify({ profile: profile ?? "", password }),
-      });
-    }
-    return request<{ page: number; records: RechargeRecord[] }>(`/api/v1/account/recharges${q}`);
-  },
-
   listInterfaces: () => request<{ interfaces: NetworkInterface[] }>("/api/v1/network/interfaces"),
   scanNetwork: (scope: "all" | "bound" = "all", bind_ip?: string) =>
     request<{ results: NetworkScanItem[] }>("/api/v1/network/scan", {
@@ -642,12 +676,14 @@ export const api = {
       body: JSON.stringify({ scope, bind_ip }),
     }),
 
+  claimDevPreview: () => request<{ show: boolean; deferred?: boolean }>("/api/v1/update/preview", { method: "POST" }),
   checkUpdate: () => request<DualUpdateCheckResult>("/api/v1/update/check"),
   getChangelog: (onlyCheck = false) =>
-    request<ChangelogResponse>(`/api/v1/update/changelog${onlyCheck ? "?only_check=1" : ""}`),
-  markChangelogSeen: () =>
+    request<ChangelogResponse>(`/api/v1/update/changelog${onlyCheck ? "?only_check=1&local=1" : ""}`),
+  markChangelogSeen: (action: "seen" | "release" | "renew" | "dismiss_billing", claim?: string) =>
     request<{ last_seen_version: string }>("/api/v1/update/changelog/seen", {
       method: "POST",
+      body: JSON.stringify({ action, claim }),
     }),
   getUpdateStatus: () => request<SelfUpdateStatus>("/api/v1/update/status"),
   applyUpdate: (version: string) =>
@@ -668,6 +704,8 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  openHelp: (target: "ipgw_key" | "cas_reset") =>
+    request<{ opened: boolean }>("/api/v1/desktop/open-help", {method:"POST", body:JSON.stringify({target})}),
   openDesktopPath: (target: "config_dir" | "config_file" | "state_file" | "log_dir") =>
     request<{ opened: string }>("/api/v1/desktop/open-path", {
       method: "POST",

@@ -82,13 +82,13 @@ export function SmsModal({
         {targetUsername && (
           <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-1.5 text-xs">
             <span className="text-muted-foreground">
-              核验学号：<span className="font-mono font-medium text-foreground">{targetUsername}</span>
+              核验学号：<span className="tabular-nums font-medium text-foreground">{targetUsername}</span>
             </span>
             {onEditUsername && (
               <button
                 type="button"
                 onClick={onEditUsername}
-                className="text-primary hover:underline cursor-pointer"
+                className="text-primary inline-action"
               >
                 修改
               </button>
@@ -109,7 +109,7 @@ export function SmsModal({
                       className="h-12 w-auto object-contain"
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-note text-muted-foreground">
                     请人工辨认上方官方图形验证码并输入绑定手机号
                   </p>
                 </div>
@@ -140,7 +140,7 @@ export function SmsModal({
           ) : status?.state === "waiting_code" ? (
             <form onSubmit={handleCodeSubmit} className="h-full flex flex-col justify-between">
               <div className="space-y-3 pt-4">
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-note text-muted-foreground leading-relaxed">
                   官方已向你的手机号发送 6 位短信验证码，请输入以完成登录（仅内存消费、绝不落盘）。
                 </p>
                 <Input
@@ -179,7 +179,7 @@ export function SmsModal({
             <div className="h-full flex flex-col justify-between">
               <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-border bg-muted/40 p-6 text-center space-y-1">
                 <p className="text-sm font-medium text-destructive">短信登录失败</p>
-                <p className="text-xs text-muted-foreground">{status.message || status.error_code}</p>
+                <p className="text-note text-muted-foreground">{status.message || status.error_code}</p>
               </div>
               <div className="flex justify-end pt-3">
                 <Button size="sm" onClick={onClose}>

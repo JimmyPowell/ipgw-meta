@@ -2,14 +2,17 @@ package webui
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,6 +33,7 @@ type apiErrorBody struct {
 	Code      string `json:"code"`
 	Message   string `json:"message"`
 	Retryable bool   `json:"retryable,omitempty"`
+	Succeeded int    `json:"succeeded,omitempty"` // Completed device removals before a batch error.
 }
 
 func writeOKJSON(w http.ResponseWriter, status int, data any) {
@@ -40,17 +44,14 @@ func writeOKJSON(w http.ResponseWriter, status int, data any) {
 }
 
 func writeErrorJSON(w http.ResponseWriter, status int, code, message string, retryable bool) {
+	writeAPIError(w, status, apiErrorBody{Code: code, Message: message, Retryable: retryable})
+}
+
+func writeAPIError(w http.ResponseWriter, status int, body apiErrorBody) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(apiEnvelope{
-		OK: false,
-		Error: &apiErrorBody{
-			Code:      code,
-			Message:   message,
-			Retryable: retryable,
-		},
-	})
+	_ = json.NewEncoder(w).Encode(apiEnvelope{OK: false, Error: &body})
 }
 
 func decodeJSONBody(r *http.Request, dst any) error {
@@ -132,6 +133,9 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		"authenticated":               s.auth.isAuthenticated(r),
 		"secure_credential_transport": s.isSecureTransport(r),
 		"desktop_mode":                s.opts.Window != nil,
+		"keyring_sync":                s.bg.desktopKeyring,
+		"dev_version":                 DevUIVersion,
+		"history_intro":               isHistoryIntro(s.opts.Version),
 		"version":                     s.opts.Version,
 		"core_version":                s.opts.CoreVersion,
 	}
@@ -179,6 +183,10 @@ func (s *Server) handleAuthSessionCreate(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Server) handleAuthSessionDelete(w http.ResponseWriter, r *http.Request) {
+	if s.auth.isAuthenticated(r) {
+		// Revocation must still complete if local storage is unavailable.
+		_ = s.releaseWindow(windowID(r))
+	}
 	if c, err := r.Cookie(sessionCookieName); err == nil {
 		s.auth.deleteSession(c.Value)
 	}
@@ -313,7 +321,13 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, st, code, msg, retryable)
 		return
 	}
-	s.broker.Publish(EventStatus, payload)
+	// The initiating window applies its HTTP response in request order. Tag
+	// its SSE echo so it cannot bypass that check. Other consumers still see it.
+	event := payload
+	if id, err := strconv.ParseUint(r.Header.Get("X-Status-Window"), 10, 32); err == nil {
+		event.ProbeWindow = uint32(id)
+	}
+	s.broker.Publish(EventStatus, event)
 	writeOKJSON(w, http.StatusOK, payload)
 }
 
@@ -392,8 +406,16 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	source, err := s.checkLoginPurpose(&loginOpts)
+	if err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "config", err.Error(), false)
+		return
+	}
 	res, err := s.opts.Gateway.Login(r.Context(), loginOpts)
 	if err != nil {
+		if source != nil {
+			s.bg.recordFailure(source.name, source.profile, err, source.binding)
+		}
 		st, code, msg, retryable := httpStatusForError(err)
 		s.broker.RecordActivity("login", "failed", code, msg)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -525,6 +547,14 @@ func (s *Server) handleLogoutAll(w http.ResponseWriter, r *http.Request) {
 	writeOKJSON(w, http.StatusOK, resp)
 }
 
+type listedProfile struct {
+	profileItem
+	Purpose     string `json:"purpose"`
+	Binding     string `json:"binding,omitempty"`
+	KeyringSync bool   `json:"keyring_sync"`
+	Unavailable bool   `json:"purpose_unavailable,omitempty"`
+}
+
 type profileItem struct {
 	Name       string               `json:"name"`
 	Username   string               `json:"username"`
@@ -547,10 +577,19 @@ func (s *Server) handleProfilesList(w http.ResponseWriter, _ *http.Request) {
 	}
 	sort.Strings(names)
 
-	items := make([]profileItem, 0, len(names))
+	var ledger authLedger
+	e := s.bg.transact(false, func(d *authLedger) error { ledger = *d; return nil })
+	if e != nil {
+		ledger = authLedger{}
+	}
+	items := make([]listedProfile, 0, len(names))
 	for _, name := range names {
 		p := cfg.Profiles[name]
-		items = append(items, profileItem{
+		snap := ledger.snapshot(name, p)
+		if e != nil {
+			snap.Binding = ""
+		}
+		items = append(items, listedProfile{Purpose: snap.Purpose, Binding: snap.Binding, KeyringSync: s.bg.desktopKeyring, Unavailable: e != nil, profileItem: profileItem{
 			Name:       name,
 			Username:   p.Username,
 			Credential: p.Credential,
@@ -558,25 +597,34 @@ func (s *Server) handleProfilesList(w http.ResponseWriter, _ *http.Request) {
 			Switch:     p.Switch,
 			QRProvider: p.QRProvider,
 			IsDefault:  name == cfg.DefaultProfile,
-		})
+		}})
 	}
-	writeOKJSON(w, http.StatusOK, map[string]any{
-		"default_profile": cfg.DefaultProfile,
-		"profiles":        items,
-	})
+	result := map[string]any{"default_profile": cfg.DefaultProfile, "profiles": items}
+	if e != nil {
+		recovery, _ := s.bg.recoverLedger("")
+		if recovery.State == "" {
+			recovery.State = "unavailable"
+		}
+		result["auth_recovery"] = recovery
+	}
+	writeOKJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name       string                    `json:"name"`
-		Username   string                    `json:"username"`
-		Provider   config.CredentialProvider `json:"provider"`
-		Reference  string                    `json:"reference"`
-		Secret     string                    `json:"secret,omitempty"`
-		BindIP     string                    `json:"bind_ip"`
-		Switch     config.SwitchPolicy       `json:"switch"`
-		QRProvider config.QRProvider         `json:"qr_provider,omitempty"`
-		SetDefault bool                      `json:"set_default"`
+		Name           string                    `json:"name"`
+		Username       string                    `json:"username"`
+		Provider       config.CredentialProvider `json:"provider"`
+		Reference      string                    `json:"reference"`
+		Secret         string                    `json:"secret,omitempty"`
+		BindIP         string                    `json:"bind_ip"`
+		Switch         config.SwitchPolicy       `json:"switch"`
+		QRProvider     config.QRProvider         `json:"qr_provider,omitempty"`
+		SetDefault     bool                      `json:"set_default"`
+		CreateOnly     bool                      `json:"create_only,omitempty"`
+		DefaultIfFirst bool                      `json:"default_if_first,omitempty"`
+		Purpose        string                    `json:"purpose,omitempty"`
+		Binding        string                    `json:"binding,omitempty"`
 	}
 	if err := decodeJSONBody(r, &req); err != nil {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", "invalid JSON request body", false)
@@ -606,7 +654,24 @@ func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusInternalServerError, "config", "failed to load profile configuration", false)
 		return
 	}
-	_, exists := cfg.Profiles[name]
+	before, exists := cfg.Profiles[name]
+	if req.Purpose != "" && (!validPurpose(req.Purpose) || req.Provider == config.ProviderPrompt && req.Purpose != "unknown") {
+		writeErrorJSON(w, 400, "invalid_argument", "凭据用途不适用于此配置", false)
+		return
+	}
+	previousPurpose := "unknown"
+	if req.Purpose != "" || req.Binding != "" {
+		snap, e := s.bg.snapshot(name, before)
+		previousPurpose = snap.Purpose
+		if e != nil || req.Binding != "" && snap.Binding != req.Binding {
+			writeErrorJSON(w, 409, "config", "用途记录不可用或来源已变更，请刷新后重试", false)
+			return
+		}
+	}
+	if req.CreateOnly && exists {
+		writeErrorJSON(w, http.StatusConflict, "config", "配置名已存在，请换个名称。原配置未更改。", false)
+		return
+	}
 	profile := config.Profile{
 		Username: strings.TrimSpace(req.Username),
 		Credential: config.CredentialRef{
@@ -617,19 +682,26 @@ func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 		Switch:     req.Switch,
 		QRProvider: req.QRProvider,
 	}
+	var provisioned string
 	prepare := func(existing config.Profile) (config.Profile, error) {
+		if exists && existing != before {
+			return config.Profile{}, errAuthorizationChanged
+		}
 		next := profile
 		switch {
-		case keyringSecret && (exists || next.Credential.Reference == ""):
+		case keyringSecret:
 			ref, err := config.NewOpaqueKeyringReference("profile-")
 			if err != nil {
 				return config.Profile{}, err
 			}
 			next.Credential.Reference = ref
-		case exists && req.Provider == config.ProviderKeyring && next.Credential.Reference == "":
+		case exists && req.Provider == config.ProviderKeyring && existing.Credential.Provider == req.Provider && next.Credential.Reference == "":
 			next.Credential.Reference = existing.Credential.Reference
-		case fileSecret && next.Credential.Reference == "":
-			next.Credential.Reference = filepath.Join("secrets", name+".secret")
+		case fileSecret:
+			if req.Reference != "" && !filepath.IsLocal(req.Reference) {
+				return config.Profile{}, errors.New("请使用相对路径")
+			}
+			next.Credential.Reference = filepath.Join("secrets", rand.Text()+".secret")
 		}
 
 		candidate := config.Default()
@@ -643,26 +715,24 @@ func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 				return config.Profile{}, err
 			}
 			next.Credential.Reference = ref
+			provisioned = filepath.Join(s.opts.ConfigBaseDir, ref)
 		}
 		return next, nil
 	}
 
 	providerOpts := config.ProviderOptions{Keyring: s.opts.Keyring}
 	store, coreStore := s.opts.Store.(*config.Store)
+	var cleanupWarning bool
 	var saved config.Profile
 	switch {
 	case coreStore && exists:
 		var result config.ProfileCommitResult
 		result, err = config.CommitProfileEdit(store, name, prepare, req.SetDefault, keyringSecret, req.Secret, providerOpts)
 		saved = result.Profile
-	case coreStore && keyringSecret:
-		saved, err = prepare(config.Profile{})
-		if err == nil {
-			_, err = config.CommitProfileAdd(store, name, saved, req.SetDefault, req.Secret, providerOpts)
-		}
+		cleanupWarning = result.CleanupWarning != ""
 	default:
-		// The core add helper provisions a secret for every keyring profile.
-		// This path also supports reference-only adds and injected stores.
+		// Keep reference-only and provisioned adds on the same default policy.
+		var shared bool
 		var previous config.CredentialRef
 		keyringStored := false
 		err = s.opts.Store.Update(func(cfg *config.Config) error {
@@ -680,7 +750,7 @@ func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 				candidate.Profiles = make(map[string]config.Profile)
 			}
 			candidate.Profiles[name] = next
-			if req.SetDefault || (!exists && candidate.DefaultProfile == "") {
+			if req.SetDefault || (!exists && candidate.DefaultProfile == "" && (!req.CreateOnly || req.DefaultIfFirst && len(cfg.Profiles) == 0)) {
 				candidate.DefaultProfile = name
 			}
 			if err := candidate.Validate(); err != nil {
@@ -694,22 +764,69 @@ func (s *Server) handleProfilesUpsert(w http.ResponseWriter, r *http.Request) {
 			}
 			saved = next
 			previous = existing.Credential
+			for _, p := range candidate.Profiles {
+				if p.Credential == previous {
+					shared = true
+				}
+			}
 			*cfg = candidate
 			return nil
 		})
 		if err != nil {
 			err = config.ResolveProfileCommitError(saved.Credential, keyringStored, err, providerOpts)
-		} else if keyringStored && previous.Provider == config.ProviderKeyring &&
+		} else if !shared && keyringStored && previous.Provider == config.ProviderKeyring &&
 			previous.Reference != "" && previous.Reference != saved.Credential.Reference {
-			_ = config.DeleteKeyringPassword(previous, providerOpts)
+			cleanupWarning = config.DeleteKeyringPassword(previous, providerOpts) != nil
 		}
 	}
 	if err != nil {
+		if errors.Is(err, config.ErrConfigPublishedDurabilityUnknown) {
+			writeErrorJSON(w, 500, "commit_uncertain", "配置可能已保存，请刷新核对后再操作", false)
+			return
+		}
+		if provisioned != "" {
+			_ = os.Remove(provisioned)
+		}
+		if errors.Is(err, errAuthorizationChanged) {
+			writeErrorJSON(w, 409, "config", "配置已变化，请刷新核对后重试", false)
+			return
+		}
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", err.Error(), false)
 		return
 	}
+	result := map[string]any{"name": name, "reference": saved.Credential.Reference}
+	if cleanupWarning || (exists && before.Credential.Provider == config.ProviderFile && before.Credential != saved.Credential) {
+		result["cleanup_warning"] = true
+	}
+	changed := exists && sourceID(name, before) != sourceID(name, saved)
+	if !exists || req.Purpose != "" || changed || req.Secret != "" {
+		purpose := req.Purpose
+		if purpose == "" {
+			purpose = "unknown"
+		}
+		if e := s.bg.declare(name, saved, purpose, !exists || changed || req.Secret != ""); e != nil {
+			s.profileImpact(name, before.Username, result)
+			writeErrorJSON(w, 500, "purpose_save_failed", "配置已保存，凭据用途保存失败。请检查本机用途记录后重新确认。", false)
+			return
+		}
+	}
+	user := saved.Username
+	if exists {
+		user = before.Username
+	}
+	if !exists || changed || req.Secret != "" || saved.Network.BindIP != before.Network.BindIP ||
+		(req.Purpose != "" && req.Purpose != previousPurpose) {
+		s.profileImpact(name, user, result)
+	} else {
+		// Preferences have no effect on authorization. A change of default
+		// can still affect rules which follow it.
+		if req.SetDefault && s.keepAlive.refreshAuth() {
+			result["reconnect_paused"] = true
+		}
+		s.broker.Publish("history_changed", map[string]bool{"profiles": true})
+	}
 	s.broker.RecordActivity("profile_upsert", "ok", "", "profile saved: "+name)
-	writeOKJSON(w, http.StatusOK, map[string]any{"name": name, "reference": saved.Credential.Reference})
+	writeOKJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleProfilesDelete(w http.ResponseWriter, r *http.Request) {
@@ -718,25 +835,40 @@ func (s *Server) handleProfilesDelete(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", "profile name is required", false)
 		return
 	}
+	successor := strings.TrimSpace(r.URL.Query().Get("successor"))
+	var account string
 	if err := s.opts.Store.Update(func(cfg *config.Config) error {
-		if _, ok := cfg.Profiles[name]; !ok {
+		profile, ok := cfg.Profiles[name]
+		if !ok {
 			return fmt.Errorf("profile %q does not exist", name)
 		}
+		if successor != "" {
+			if _, ok := cfg.Profiles[successor]; !ok || successor == name || cfg.DefaultProfile != name {
+				return errors.New("默认配置或接替配置已变化，请刷新后重试")
+			}
+		}
+		account = accountKey(profile.Username)
 		delete(cfg.Profiles, name)
 		if cfg.DefaultProfile == name {
-			cfg.DefaultProfile = ""
-			for other := range cfg.Profiles {
-				cfg.DefaultProfile = other
-				break
-			}
+			cfg.DefaultProfile = successor
 		}
 		return cfg.Validate()
 	}); err != nil {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", err.Error(), false)
 		return
 	}
+	_ = s.bg.forget(name)
+	state := s.reconcileProfiles(account, name)
+	result := map[string]any{"deleted": name}
+	if s.keepAlive.refreshAuth() {
+		result["reconnect_paused"] = true
+	}
+	if state != "" {
+		result["history_account"] = account
+		result["history_sync"] = state
+	}
 	s.broker.RecordActivity("profile_delete", "ok", "", "profile removed: "+name)
-	writeOKJSON(w, http.StatusOK, map[string]any{"deleted": name})
+	writeOKJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) handleProfilesSetDefault(w http.ResponseWriter, r *http.Request) {
@@ -756,26 +888,32 @@ func (s *Server) handleProfilesSetDefault(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.broker.RecordActivity("profile_default", "ok", "", "default profile switched: "+name)
-	writeOKJSON(w, http.StatusOK, map[string]any{"default_profile": name})
+	result := map[string]any{"default_profile": name}
+	if s.keepAlive.refreshAuth() {
+		result["reconnect_paused"] = true
+	}
+	writeOKJSON(w, http.StatusOK, result)
 }
 
-func (s *Server) dashboardOptionsFromRequest(r *http.Request) (app.DashboardOptions, int, string, string) {
-	opts := app.DashboardOptions{
+func (s *Server) dashboardOptionsFromRequest(r *http.Request) (dashboardRequest, int, string, string) {
+	opts := dashboardRequest{automatic: r.URL.Query().Get("automatic") == "true", DashboardOptions: app.DashboardOptions{
 		RequestOptions: app.RequestOptions{
 			Profile: strings.TrimSpace(r.URL.Query().Get("profile")),
 			BindIP:  strings.TrimSpace(r.URL.Query().Get("bind_ip")),
 		},
 		Method: ipgw.AuthMethodPassword,
-	}
+	}}
 	if r.Method == http.MethodPost {
 		var req struct {
-			Profile  string `json:"profile"`
-			BindIP   string `json:"bind_ip"`
-			Password string `json:"password,omitempty"`
+			Automatic bool   `json:"automatic,omitempty"`
+			Profile   string `json:"profile"`
+			BindIP    string `json:"bind_ip"`
+			Password  string `json:"password,omitempty"`
 		}
 		if err := decodeJSONBody(r, &req); err != nil && !errors.Is(err, io.EOF) {
 			return opts, http.StatusBadRequest, "invalid_argument", "invalid JSON request body"
 		}
+		opts.automatic = opts.automatic || req.Automatic
 		if req.Password != "" && !s.isSecureTransport(r) {
 			return opts, http.StatusForbidden, "insecure_transport", "submitting credentials over plaintext non-loopback HTTP is forbidden"
 		}
@@ -801,7 +939,7 @@ func (s *Server) handleSessionsList(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, errStatus, errCode, errMsg, false)
 		return
 	}
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), opts)
+	dash, err := s.openUIDashboard(r.Context(), opts)
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -862,7 +1000,7 @@ func (s *Server) handleSessionsKick(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), dashOpts)
+	dash, err := s.openUIDashboard(r.Context(), dashboardRequest{DashboardOptions: dashOpts})
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -877,8 +1015,11 @@ func (s *Server) handleSessionsKick(w http.ResponseWriter, r *http.Request) {
 		result, err = dash.KickSessions(r.Context(), req.IDs)
 	}
 	if err != nil {
+		// The SDK can return both completed removals and the first error.
 		st, code, msg, retryable := httpStatusForError(err)
-		writeErrorJSON(w, st, code, msg, retryable)
+		writeAPIError(w, st, apiErrorBody{
+			Code: code, Message: msg, Retryable: retryable, Succeeded: result.Succeeded,
+		})
 		return
 	}
 	s.broker.RecordActivity("session_kick", "ok", "", fmt.Sprintf("kicked %d session(s) (%d failed)", result.Succeeded, result.Failed))
@@ -891,7 +1032,8 @@ func (s *Server) handleAccountSummary(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, errStatus, errCode, errMsg, false)
 		return
 	}
-	dash, err := s.opts.Gateway.OpenDashboard(r.Context(), opts)
+	capture := s.prepareCapture(r, opts.Profile)
+	dash, err := s.openUIDashboard(r.Context(), opts)
 	if err != nil {
 		st, code, msg, retryable := httpStatusForError(err)
 		writeErrorJSON(w, st, code, msg, retryable)
@@ -905,6 +1047,7 @@ func (s *Server) handleAccountSummary(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, st, code, msg, retryable)
 		return
 	}
+	capture(summary, dash)
 	writeOKJSON(w, http.StatusOK, summary)
 }
 
@@ -932,12 +1075,45 @@ func (s *Server) handleKeepAlivePut(w http.ResponseWriter, r *http.Request) {
 	writeOKJSON(w, http.StatusOK, snap)
 }
 
-func (s *Server) handleKeepAliveTrigger(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		RuleID string `json:"rule_id"`
+// The empty string intentionally targets all enabled rules. Require exactly
+// one field, including for older clients, so invalid targets cannot widen scope.
+func triggerID(r *http.Request) (string, bool) {
+	if r.Body == nil {
+		return "", false
 	}
-	_ = decodeJSONBody(r, &req)
-	snap := s.keepAlive.TriggerNow(req.RuleID)
+	d := json.NewDecoder(http.MaxBytesReader(nil, r.Body, maxJSONBodyBytes))
+	open, err := d.Token()
+	if err != nil || open != json.Delim('{') {
+		return "", false
+	}
+	field, err := d.Token()
+	if err != nil || field != "rule_id" {
+		return "", false
+	}
+	value, err := d.Token()
+	id, ok := value.(string)
+	if err != nil || !ok || strings.TrimSpace(id) != id {
+		return "", false
+	}
+	closeToken, err := d.Token()
+	if err != nil || closeToken != json.Delim('}') {
+		return "", false
+	}
+	_, err = d.Token()
+	return id, err == io.EOF
+}
+
+func (s *Server) handleKeepAliveTrigger(w http.ResponseWriter, r *http.Request) {
+	id, valid := triggerID(r)
+	if !valid {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", "explicit rule_id required", false)
+		return
+	}
+	snap, ok := s.keepAlive.triggerNow(id)
+	if !ok {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", "unknown or disabled rule", false)
+		return
+	}
 	writeOKJSON(w, http.StatusOK, snap)
 }
 

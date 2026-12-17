@@ -3,9 +3,12 @@
 package installtest
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"debug/buildinfo"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -15,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"testing"
 	"time"
 
@@ -75,7 +79,8 @@ func nativeUpdaterHelper(t *testing.T) []byte {
 func nativeManagedLauncher(t *testing.T, root, installer, name string, readEntry func(*testing.T, string, string) []byte) []byte {
 	t.Helper()
 	if nativeInstallArtifactConfigured() {
-		return readEntry(t, prepareNativeInstallAsset(t, root).bundlePath, name)
+		asset := prepareNativeInstallAsset(t, root)
+		return checkedLauncher(t, "artifact", readEntry(t, asset.bundlePath, name))
 	}
 	if nativeInstallArtifactRequired() {
 		t.Fatal("native install artifact is required but not configured")
@@ -83,10 +88,71 @@ func nativeManagedLauncher(t *testing.T, root, installer, name string, readEntry
 	launcher := filepath.Join(root, "fixture-"+name)
 	command := exec.Command("go", "build", "-trimpath", "-o", launcher, "./cmd/ipgw")
 	command.Dir = filepath.Dir(installer)
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("build the fixture launcher: %v\n%s", err, output)
+	t.Logf("BL-049 stage=launcher_build source=checkout target=%s/%s go=%s", runtime.GOOS, runtime.GOARCH, runtime.Version())
+	// Don't copy raw compiler diagnostics (including workstation paths) into
+	// reports. A failed build must stop the test before the installer runs.
+	if err := command.Run(); err != nil {
+		if command.ProcessState == nil {
+			t.Fatal("BL-049 stage=launcher_build could not start go build")
+		}
+		t.Fatalf("BL-049 stage=launcher_build exit=%d; check local build diagnostics and protection events", command.ProcessState.ExitCode())
 	}
-	return readBoundedRegularFile(t, launcher, 64<<20, "fixture launcher")
+	t.Log("BL-049 stage=launcher_read source=checkout")
+	return checkedLauncher(t, "checkout", readBoundedRegularFile(t, launcher, 64<<20, "fixture launcher"))
+}
+
+// Inspect the very bytes going into the baseline bundle, before any execution.
+// This checks build identity, not trust. Never substitute a different launcher.
+func checkedLauncher(t *testing.T, source string, data []byte) []byte {
+	t.Helper()
+	info, err := buildinfo.Read(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal("BL-049 stage=launcher_verify missing Go build information")
+	}
+	if !matchesLauncher(info) {
+		t.Fatal("BL-049 stage=launcher_verify unexpected command or target")
+	}
+	t.Logf("BL-049 stage=launcher_verify source=%s target=%s/%s sha256=%x", source, runtime.GOOS, runtime.GOARCH, sha256.Sum256(data))
+	return data
+}
+
+func matchesLauncher(info *buildinfo.BuildInfo) bool {
+	if info.Path != "github.com/UnbalancedCat/ipgw-meta/cmd/ipgw" {
+		return false
+	}
+	var osName, arch string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "GOOS":
+			osName = setting.Value
+		case "GOARCH":
+			arch = setting.Value
+		}
+	}
+	return osName == runtime.GOOS && arch == runtime.GOARCH
+}
+
+func TestManagedLauncherIdentity(t *testing.T) {
+	const launcher = "github.com/UnbalancedCat/ipgw-meta/cmd/ipgw"
+	for _, tc := range []struct {
+		name, path, osName, arch string
+		want                     bool
+	}{
+		{"native", launcher, runtime.GOOS, runtime.GOARCH, true},
+		{"wrong_command", launcher + "-meta", runtime.GOOS, runtime.GOARCH, false},
+		{"wrong_os", launcher, "other", runtime.GOARCH, false},
+		{"wrong_arch", launcher, runtime.GOOS, "other", false},
+		{"unknown_target", launcher, "", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &buildinfo.BuildInfo{Path: tc.path, Settings: []debug.BuildSetting{
+				{Key: "GOOS", Value: tc.osName}, {Key: "GOARCH", Value: tc.arch},
+			}}
+			if matchesLauncher(info) != tc.want {
+				t.Fatal("unexpected launcher identity result")
+			}
+		})
+	}
 }
 
 func nativeUpdateServer(t *testing.T, root, scriptPath, bundlePath, bundleHash string) map[string]string {

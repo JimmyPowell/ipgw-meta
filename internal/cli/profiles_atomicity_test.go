@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 const profilePasswordCanary = "PROFILE-PASSWORD-CANARY-MUST-NOT-LEAK"
 
 func TestProfileAddCommitFailureRemovesFreshKeyringCredential(t *testing.T) {
-	configPath := t.TempDir() + string(os.PathSeparator) + "config.yaml"
+	configPath := filepath.Join(t.TempDir(), "config", "config.yaml")
 	prepareProfileConfig(t, configPath)
 	backend := newProfileAtomicKeyring(func() error {
 		// Store.Update has already loaded the destination when keyring Set runs.
@@ -60,7 +61,7 @@ func TestProfileAddCommitFailureRemovesFreshKeyringCredential(t *testing.T) {
 }
 
 func TestProfileAddCleanupFailureReturnsFixedRedactedError(t *testing.T) {
-	configPath := t.TempDir() + string(os.PathSeparator) + "config.yaml"
+	configPath := filepath.Join(t.TempDir(), "config", "config.yaml")
 	prepareProfileConfig(t, configPath)
 	backend := newProfileAtomicKeyring(func() error {
 		if err := os.Remove(configPath); err != nil {

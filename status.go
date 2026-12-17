@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/UnbalancedCat/ipgw-meta/internal/srun"
+	"github.com/UnbalancedCat/ipgw-meta/internal/transport"
 )
 
 func (c *Client) Status(ctx context.Context) (Status, error) {
@@ -27,12 +28,16 @@ func (c *Client) status(ctx context.Context, client *http.Client) (Status, error
 	if err := requireHTTPS(c.endpoints.status); err != nil {
 		return Status{}, err
 	}
-	data, _, err := c.request(ctx, client, http.MethodGet, c.endpoints.status, nil, statusResponseLimit)
+	data, response, err := c.request(ctx, client, http.MethodGet, c.endpoints.status, nil, statusResponseLimit)
 	if err != nil {
+		if response != nil {
+			transport.MarkResponse(ctx, false)
+		}
 		return Status{}, err
 	}
 	parsed, err := srun.ParseStatus(data)
 	if err != nil {
+		transport.MarkResponse(ctx, true)
 		if errors.Is(err, srun.ErrUnrecognized) {
 			protocolErr := newError(CodeProtocolChanged, "gateway status format is not recognized", false, err)
 			protocolErr.Details.ProtocolPart = "gateway_status"

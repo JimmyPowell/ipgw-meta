@@ -23,6 +23,7 @@ const (
 type StatusPayload struct {
 	ipgw.Status
 	LocalNetwork string `json:"local_network,omitempty"`
+	ProbeWindow  uint32 `json:"probe_window,omitempty"`
 }
 
 // ExtractStatusPayload normalizes either ipgw.Status or StatusPayload from an

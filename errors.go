@@ -33,10 +33,29 @@ const (
 	interactionHelpQR             = "AUTH-QR-001"
 	interactionHelpChallenge      = "AUTH-CHALLENGE-001"
 	interactionHelpSMS            = "AUTH-SMS-001"
-	helpIDArrearage               = "SRUN-ARREARAGE-001"
-	helpIDReconnect               = "SRUN-RECONNECT-001"
-	helpIDDeviceLimit             = "SRUN-DEVICE-LIMIT-001"
 )
+
+// Stable help identifiers for classified authentication failures.
+const (
+	HelpIDArrearage      = "SRUN-ARREARAGE-001"
+	HelpIDReconnect      = "SRUN-RECONNECT-001"
+	HelpIDDeviceLimit    = "SRUN-DEVICE-LIMIT-001"
+	HelpIDCASCredentials = "CAS-CREDENTIALS-001"
+)
+
+// BusinessHelpIDOf returns the recognized business help identifier of an
+// authentication error, including wrapped errors, or "" for any other error.
+func BusinessHelpIDOf(err error) string {
+	var e *Error
+	if !errors.As(err, &e) || e == nil || e.Code != CodeAuthentication || CodeOf(err) != CodeAuthentication {
+		return ""
+	}
+	switch e.Details.HelpID {
+	case HelpIDArrearage, HelpIDReconnect, HelpIDDeviceLimit, HelpIDCASCredentials:
+		return e.Details.HelpID
+	}
+	return ""
+}
 
 // InteractionDetails contains only redacted, stable metadata. In particular it
 // has no QR payload, phone number, cookie, ticket, raw response, or URL.

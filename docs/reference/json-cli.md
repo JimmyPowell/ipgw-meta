@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-08-28-r2
+revision: 2026-12-18
 ---
 
 # JSON CLI 参考
@@ -52,8 +52,9 @@ v1.1 起：
 - `session.list` 成功时返回 `data: {"sessions": [{"id","ip","started_at","location"}]}`；
 - `account.summary` 成功时返回 `data: {"identity": {"username","name"}, "package": {"used_traffic_bytes","used_duration_seconds","package_cost","balance","overdue"}, "online_session_count", "observed_at"}`；
 - `session.kick` 全部成功时返回 `data: {"items": [...], "succeeded": N, "failed": 0}`；存在部分或全部失败时返回 `ok: false`（`error.code` 为首个失败的稳定错误码），并在 `error.details.kick` 中附带脱敏后的逐项结果 `{"items": [{"session_id","outcome","error"?}], "succeeded", "failed"}`，嵌套项错误同样经过固定模板脱敏。
-- `error.details.protocol_part` 扩展白名单包含 `gateway_key`、`dashboard_sso`、`dashboard_home`、`dashboard_kick` 与 `dashboard_log`。
-- `authentication` 错误在识别到常见深澜业务失败时可在 `error.details.help_id` 返回固定白名单值（`SRUN-ARREARAGE-001`、`SRUN-RECONNECT-001`、`SRUN-DEVICE-LIMIT-001`），绝不透传上游原始文本。
+- `login --switch` 失败时，`protocol_changed` 可附 `error.details.protocol_part`。`gateway_logout` 表示注销响应解析失败，`cas_login` 表示 CAS 页面或密码响应解析失败，`gateway_activation` 表示网关激活响应解析失败，`gateway_status` 表示状态响应解析失败。未知阶段仍省略。错误响应不增加会话结果，实际在线状态要在同一出口单独查询。
+- `error.details.protocol_part` 扩展白名单包含 `gateway_key`、`dashboard_sso`、`dashboard_home`、`dashboard_kick` 与 `dashboard_log`。每日流量报告沿用 `dashboard_log`。
+- `authentication` 错误在识别到深澜业务失败或明确的 CAS 凭据拒绝时可在 `error.details.help_id` 返回固定白名单值（`SRUN-ARREARAGE-001`、`SRUN-RECONNECT-001`、`SRUN-DEVICE-LIMIT-001`、`CAS-CREDENTIALS-001`），绝不透传上游原始文本。
 
 v1.2 起：
 - `account.usage` 成功时返回 `data: {"page": N, "records": [{"started_at","ended_at","ip","traffic_bytes","duration_seconds"}]}`；
@@ -66,6 +67,27 @@ v1.8 起：
 - `logout.all` 全部成功时返回 `data: {"items": [{"interface":{"name","index","ip"},"outcome","status"?,"error"?}], "succeeded": N, "failed": 0}`。存在部分或全部单项失败时返回 `ok: false`，`error.code` 取首个失败的稳定错误码，`error.details.logout_all` 包含脱敏逐项结果。参数检查失败、网卡枚举失败、没有可用 IPv4 或首项完成前取消时，直接返回错误并省略 `logout_all`。执行中取消时，`error.details.logout_all` 只包含已完成项。
 - `doctor` 无 `fail` 项时返回 `ok: true` 与 `data: {"version","os","arch","config_path"?,"probed","checks":[{"id","status","summary"}]}`。存在任一 `fail` 项时返回 `ok: false`（`error.code` 为首个 `fail` 对应的稳定错误码），并在 `error.details.doctor` 附带完整脱敏诊断报告。
 - `logo [-s|--style pixel|shade|ascii|all]` 成功时返回 `data: {"style":"all","available_styles":["pixel","shade","ascii"]}`，其中 `style` 为显式选择的值，省略参数时从 `available_styles` 随机选择。所有样式的 JSON 输出均只包含这些数据，终端宽度与彩虹横幅规则仅适用于 [人类输出](cli.md#彩虹横幅与-logo)。
+
+### v1.9 CLI 增量
+
+在 `v1.9.5` 中，`ipgw-meta --json doctor --probe` 用于单次匿名检查，`ipgw-meta --json profile import profiles.json` 只生成预览。脚本先判断退出码和 `ok`，再读取对应的可选字段。
+
+| 情况 | 退出码 | 判断依据 |
+|---|---|---|
+| 保活出口被占用或无法取得锁 | 2 | `error.code=config`，`error.details.lock_reason` 分别为 `busy`、`unavailable`。普通配置错误可没有此字段 |
+| 认证被拒绝 | 4 | `error.code=authentication`，如有 `error.details.help_id` 则按[业务帮助编号](go-sdk.md#v19-业务帮助编号)处理 |
+| 网关其他账号在线且拒绝换号 | 5 | `error.code=session_conflict`，不要自动重试换号 |
+| 用户取消前台保活 | 130 | `error.code=network` 且 `error.retryable=false`，不会因此注销 |
+
+可选字段缺失时保留原错误分类，不解析人类提示。
+
+既有 `schema_version: 1` 和错误码保持不变。
+
+- `doctor` 仍返回 `checks`。仅失败的 `gateway` 项增加 `failure_stage`，值为 `dns`、`tcp`、`tls`、`http`、`gateway_parse` 或 `unknown`。TCP 失败且实际连接地址疑似 Fake-IP 时才有 `suspected_fake_ip: true`。跳过或复用的连接阶段不会单独报告成功。完整失败报告仍在 `error.details.doctor`。
+- `profile.export` 返回 `data.exported` 数量。文件内容独立于 stdout。
+- `profile.import` 返回 `items`、`ready`、`applied`、`added` 和 `skipped`。每项只有 `name`、`action`（`add`、`needs_credential`、`conflict`、`skip`）、可选 `provider` 和是否将成为默认项的 `default`。预览可以成功但 `ready=false`。提交时未解决冲突或映射会返回 `config`（2），已建立的预览附在 `error.details.import`。`applied=true` 表示已提交或全部跳过。若发布后持久化未确认，返回失败且 `applied=true`，请先复核目标配置。
+- `keepalive.run` 运行期间 stdout 静默，脱敏进度或锁提示可以写入 stderr。脚本只解析 stdout 的单个最终结果。终止错误按既有错误码报告，用户取消为 `network`、`retryable=false`、退出码 130。本机保活锁冲突为 `config`（2），异账号在线为 `session_conflict`（5）。不输出事件流。
+- `keepalive.systemd` 在 Linux 返回 `data.unit` 模板文本。未使用 `--json` 时 stdout 只含 unit 正文。
 
 ## JSON-VALUE-001：值编码
 
@@ -105,3 +127,7 @@ v1.8 起：
 - 同一调用不得输出多个 envelope、进度行或 ANSI 控制码到 stdout。
 - stderr 可输出脱敏诊断，但脚本不得依赖其内容。
 - JSON envelope 的退出码映射必须与 [`CLI-EXIT-001`](cli.md) 一致。
+
+## 前台保活锁
+
+`keepalive.run` 在 `config`（退出 2）下可增加 `error.details.lock_reason`，值为 `busy`（占用）或 `unavailable`（无法取得锁）。普通配置错误省略此字段。异账号仍为 `session_conflict`（退出 5），认证拒绝仍为 `authentication`（退出 4），可通过 `error.details.help_id` 进一步分类。

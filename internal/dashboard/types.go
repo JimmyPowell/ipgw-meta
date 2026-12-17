@@ -26,6 +26,8 @@ type BasicInfo struct {
 }
 
 type PackageInfo struct {
+	TrafficUnit         string
+	TrafficDecimals     int
 	UsedTrafficBytes    int64
 	UsedDurationSeconds int64
 	PackageCostMinor    int64

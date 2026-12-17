@@ -131,3 +131,17 @@ func validateUnixStoreFileMetadata(info os.FileInfo, effectiveUID uint64) error 
 	}
 	return nil
 }
+
+// EnsurePrivateDirectory creates a missing directory using the store's policy.
+func EnsurePrivateDirectory(dir string) error { return checkPrivateDir(dir, true) }
+
+// CheckPrivateDirectory validates a directory without creating it.
+func CheckPrivateDirectory(dir string) error { return checkPrivateDir(dir, false) }
+
+func checkPrivateDir(dir string, create bool) error {
+	f, err := openVerifiedUnixStoreDirectory(filepath.Join(dir, "config.yaml"), create)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}

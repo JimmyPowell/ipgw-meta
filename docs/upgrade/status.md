@@ -1,5 +1,7 @@
 # 实施状态
 
+[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)列出可下载的版本。下表中的现网结果只适用于对应的构建和验证环境，后续版本按[验收记录](../operations/v1.9-cli-verification.md#release-195)另行核对。
+
 | 里程碑 | 状态 | 说明 |
 |---|---|---|
 | M0 文档与紧急安全 | complete（历史外置缓存除外） | 历史秘密已重写清理，main/tag 保护与 gitleaks 门禁生效 |
@@ -12,11 +14,11 @@
 | v1.4 CLI 体验与排版升级 | complete | 无右框开放表格、East Asian Width 对齐、TTY/`NO_COLOR` 语义配色、全入口分组帮助、短参数、`profile default`、`ipgw mode` 与 TUN 排障提示（已发布 `v1.4.0`） |
 | v1.5–v1.6 安全自更新与交互打磨 | complete | `ADR-0030` 原子自更新（`ipgw update`）、安装器与自更新实时进度条/速率、慢操作 TTY 进度行、无参智能引导与通俗 `README`（已发布 `v1.5.0`–`v1.6.0`） |
 | v1.7 智慧东大 QR、临时 PNG 与官方短信登录 | `live_verified`（网关 `qr/neu` + `sms`） | `ADR-0032` 已发布 `v1.7.0`：`--qr-provider neu\|wechat`（CLI 默认 `neu`）、`--qr-image` 自动清理私有 PNG、`--method sms` 纯人工图形验证码短信登录均已完成校园网现网闭环验证；`:8800` QR/SMS 保持 `live_unverified` |
-
 | v1.7.1 安全依赖与构建环境更新 | 已发布 [`v1.7.1`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.7.1) | 升级 Go 1.27、依赖及 CI 构建环境 |
 | v1.8.0 CLI 与共享应用层 | 已发布 [`v1.8.0`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.8.0) | `profile edit`、`doctor [--probe]`、`logout --all`、`logo`，以及出口绑定、换号策略与凭据提交加固 |
 | v1.8.2 CLI 安装与更新 | 已发布 [`v1.8.2`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.8.2) | 识别并升级受管 CLI 安装、修复 Windows 旧入口不一致、保留共享目录，并按 CLI 标签生成源码构建版本 |
-| `ui-v*` 桌面 GUI 与无头 WebUI | 已发布至 [`ui-v0.1.15-beta`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.1.15-beta) | `ui-v0.1.16-beta` 待发布（含手机端正文横滑切页），内置协议内核版本为 `v1.8.1`。应用更新检查只查询 UI 发布线 |
+| v1.9.5 CLI / SDK | 功能与自动化回归完成 | 业务拒绝帮助编号、单次网关诊断、无凭据 Profile 迁移、前台保活和出口互斥。Windows 双向互斥已有指定构建的记录，Linux SSH 仍为 `live_unverified` |
+| ui-v0.2.0-beta 桌面 GUI 与无头 WebUI | 公开测试版范围 | 内置 `v1.9.5`，包括重连与恢复、网关凭据引导、全年热力图、缴费和结算图、流量对比、可选本机历史及自动同步。具体覆盖见[内部验证记录](internal-versions.md)。应用更新检查仅查询 UI 发布线 |
 
 完整路线图见 [1.x Roadmap](roadmap.md)，能力矩阵见 [认证能力矩阵](../compatibility/auth-capabilities.md)，历史复核步骤见 [`v1.3.0` 现网验收清单](../operations/daytime-verification-checklist.md)。
 

@@ -168,3 +168,24 @@ func TestValidateUnixStoreMetadataRejectsWrongOwner(t *testing.T) {
 		t.Fatal("validateUnixStoreDirectoryMetadata accepted a regular file")
 	}
 }
+
+func TestSharedLockUnixRejectsUnsafeFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "routes.lock")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range []string{path, link, dir} {
+		if f, err := OpenPrivateLockFile(candidate); err == nil {
+			f.Close()
+			t.Fatal("accepted an unsafe lock file")
+		}
+	}
+}

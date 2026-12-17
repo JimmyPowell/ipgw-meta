@@ -10,20 +10,20 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "0.1.16.0",
-          "product_version": "0.1.16.0"
+          "file_version": "__NUMERIC_VERSION__",
+          "product_version": "__NUMERIC_VERSION__"
         },
         "info": {
           "0409": {
             "Comments": "NEU Campus Network Authentication Headless WebUI",
             "CompanyName": "IPGW-Meta",
             "FileDescription": "IPGW-Meta WebUI Server",
-            "FileVersion": "0.1.16-beta",
+            "FileVersion": "__DISPLAY_VERSION__",
             "InternalName": "ipgw-web",
             "LegalCopyright": "MIT License",
             "OriginalFilename": "ipgw-web.exe",
             "ProductName": "IPGW-Meta WebUI",
-            "ProductVersion": "0.1.16-beta"
+            "ProductVersion": "__DISPLAY_VERSION__"
           }
         }
       }

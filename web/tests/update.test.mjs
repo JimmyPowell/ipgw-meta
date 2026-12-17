@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { uiUpdateState } from "../src/lib/update.ts";
+import { uiUpdateState, uiVersion } from "../src/lib/update.ts";
 
 const ui = {
   current_version: "ui-v0.1.14-beta",
@@ -26,4 +26,12 @@ test("a UI error takes precedence over application and CLI release fields", () =
     kind: "error",
     detail: "release check failed",
   });
+});
+
+test("development versions come from server metadata and never replace a packaged release", () => {
+  const auth = { dev_version: "0.8.4-beta", version: "dev-local", build_revision: "0123456789" };
+  assert.deepEqual(uiVersion(auth), { isDev: true, versionText: "0.8.4-beta · dev · 01234567" });
+  assert.equal(uiVersion({ version: "dev" }).versionText, "dev");
+  const version = "ui-v0.2.0-beta";
+  assert.deepEqual(uiVersion({ ...auth, version }), { isDev: false, versionText: version });
 });

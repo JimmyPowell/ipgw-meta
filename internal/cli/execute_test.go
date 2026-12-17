@@ -484,8 +484,9 @@ func TestModernHelpShowsOnlyFixedTree(t *testing.T) {
 		"session <list|kick>",
 		"account [summary|usage|bills|recharges]",
 		"network <list|scan>",
-		"profile <list|show|add|edit|default|remove|migrate>",
+		"profile <list|show|add|edit|default|remove|migrate|export|import>",
 		"doctor [--probe]",
+		"keepalive <run|systemd>",
 		"logo [--style pixel|shade|ascii|all]",
 	} {
 		if !strings.Contains(stdout.String(), expected) {
@@ -641,20 +642,20 @@ func TestProfileDefaultSwitchesAtomically(t *testing.T) {
 	}
 }
 
-func TestNetworkTimeoutShowsRedactedTUNHintInHumanModeOnly(t *testing.T) {
+func TestNetworkTimeoutShowsDoctorHintInHumanModeOnly(t *testing.T) {
 	gateway := &recordingGateway{
 		statusFunc: func(context.Context, app.RequestOptions) (ipgw.Status, error) {
 			return ipgw.Status{}, context.DeadlineExceeded
 		},
 	}
 
-	// Human mode prints redacted TUN hint on stderr.
+	// Human mode suggests diagnosis before changing any network settings.
 	exit, stdout, stderr := executeWithRecordingGateway(context.Background(), ModeMeta, []string{"status"}, false, gateway)
 	if exit != 3 || stdout != "" {
 		t.Fatalf("human timeout exit=%d stdout=%q stderr=%q", exit, stdout, stderr)
 	}
-	if !strings.Contains(stderr, "TUN/VPN") || !strings.Contains(stderr, "*.neu.edu.cn") {
-		t.Fatalf("human timeout stderr missing TUN hint: %q", stderr)
+	if !strings.Contains(stderr, "doctor --probe") || !strings.Contains(stderr, networkFAQ) || strings.Contains(stderr, "disable TUN") {
+		t.Fatalf("human timeout stderr missing doctor hint: %q", stderr)
 	}
 
 	// JSON mode keeps stderr empty and single JSON envelope on stdout.
@@ -674,7 +675,7 @@ func TestNetworkTimeoutShowsRedactedTUNHintInHumanModeOnly(t *testing.T) {
 		},
 	}
 	exit, _, stderr = executeWithRecordingGateway(context.Background(), ModeMeta, []string{"status"}, false, cancelGateway)
-	if exit != 130 || strings.Contains(stderr, "TUN/VPN") {
+	if exit != 130 || strings.Contains(stderr, "doctor --probe") {
 		t.Fatalf("canceled status exit=%d stderr=%q", exit, stderr)
 	}
 }
@@ -916,11 +917,11 @@ func TestQRFailsBeforeGatewayWithoutSafeHumanTTY(t *testing.T) {
 func TestNetworkScanStopsOnCancellationAndDeadline(t *testing.T) {
 	interfaces := syntheticInterfaces()
 	tests := []struct {
-		name           string
-		statusErr      error
-		expireParent   bool
-		wantExit       int
-		wantCode       ipgw.ErrorCode
+		name         string
+		statusErr    error
+		expireParent bool
+		wantExit     int
+		wantCode     ipgw.ErrorCode
 	}{
 		{name: "canceled status", statusErr: context.Canceled, wantExit: 130, wantCode: ipgw.CodeNetwork},
 		{name: "parent deadline exceeded", statusErr: context.DeadlineExceeded, expireParent: true, wantExit: 3, wantCode: ipgw.CodeNetwork},

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -61,6 +62,8 @@ type LoginOptions struct {
 	SMSInteractions  ipgw.SMSInteractionHandler
 	ExpectedUsername string
 	Credentials      ipgw.CredentialProvider
+	// Optional pin for the source checked by the UI before service resolution.
+	ExpectedCredential *config.CredentialRef
 }
 
 type LogoutAllItem struct {
@@ -84,6 +87,8 @@ type DashboardOptions struct {
 	SMSInteractions  ipgw.SMSInteractionHandler
 	ExpectedUsername string
 	Credentials      ipgw.CredentialProvider
+	// Optional pin for the source checked by the UI before service resolution.
+	ExpectedCredential *config.CredentialRef
 }
 
 type DashboardSession interface {
@@ -91,6 +96,7 @@ type DashboardSession interface {
 	AccountSummary(context.Context) (ipgw.AccountSummary, error)
 	KickSessions(context.Context, []string) (ipgw.SessionKickResult, error)
 	KickAllSessions(context.Context) (ipgw.SessionKickResult, error)
+	ListDailyTraffic(context.Context) ([]ipgw.DailyTraffic, error)
 	ListUsageHistory(context.Context, ipgw.PageRequest) ([]ipgw.UsageRecord, error)
 	ListBills(context.Context, ipgw.PageRequest) ([]ipgw.BillRecord, error)
 	ListRecharges(context.Context, ipgw.PageRequest) ([]ipgw.RechargeRecord, error)
@@ -174,7 +180,7 @@ func (s *Service) Login(ctx context.Context, options LoginOptions) (ipgw.LoginRe
 	credentials := target.Credentials
 	if method == ipgw.AuthMethodPassword || method == ipgw.AuthMethodKey {
 		if !credentialProviderPresent(credentials) {
-			credentials = lazyPasswordCredentialProvider(profile.Credential, config.ProviderOptions{
+			credentials = ManagedCredentials(profile.Credential, config.ProviderOptions{
 				BaseDir: filepath.Dir(s.Paths.ConfigFile), Input: s.Input, Output: s.Output,
 			})
 		}
@@ -223,14 +229,26 @@ func resolveLoginTarget(cfg *config.Config, options LoginOptions) (resolvedLogin
 		return resolvedLoginTarget{}, fmt.Errorf("login profile configuration is required")
 	}
 
-	profile, name, err := resolveConfiguredLoginProfile(*cfg, options.Profile, options.ExpectedUsername)
+	profile, name, err := ResolveConfiguredLoginProfile(*cfg, options.Profile, options.ExpectedUsername)
 	if err != nil {
 		return resolvedLoginTarget{}, err
+	}
+	if options.ExpectedCredential != nil && profile.Credential != *options.ExpectedCredential {
+		return resolvedLoginTarget{}, fmt.Errorf("credential source changed before login")
 	}
 	return resolvedLoginTarget{ProfileName: name, Profile: profile, Credentials: options.Credentials}, nil
 }
 
-func resolveConfiguredLoginProfile(cfg config.Config, explicitProfile, expectedUsername string) (config.Profile, string, error) {
+var (
+	ErrLoginUsernameMismatch  = errors.New("not the explicitly requested username")
+	ErrLoginUsernameMissing   = errors.New("no profile has username")
+	ErrLoginUsernameAmbiguous = errors.New("matches multiple profiles")
+)
+
+// ResolveConfiguredLoginProfile lets the UI check the same source the service
+// would select before invoking a provider. The UI uses errors.Is to present
+// a sanitized reason instead of displaying these detailed errors.
+func ResolveConfiguredLoginProfile(cfg config.Config, explicitProfile, expectedUsername string) (config.Profile, string, error) {
 	if explicitProfile != "" {
 		profile, name, err := cfg.Profile(explicitProfile)
 		if err != nil {
@@ -238,8 +256,8 @@ func resolveConfiguredLoginProfile(cfg config.Config, explicitProfile, expectedU
 		}
 		if expectedUsername != "" && profile.Username != expectedUsername {
 			return config.Profile{}, "", fmt.Errorf(
-				"profile %q has username %q, not the explicitly requested username %q",
-				name, profile.Username, expectedUsername,
+				"profile %q has username %q, %w %q",
+				name, profile.Username, ErrLoginUsernameMismatch, expectedUsername,
 			)
 		}
 		return profile, name, nil
@@ -268,14 +286,14 @@ func resolveConfiguredLoginProfile(cfg config.Config, explicitProfile, expectedU
 	sort.Strings(matches)
 	switch len(matches) {
 	case 0:
-		return config.Profile{}, "", fmt.Errorf("no profile has username %q", expectedUsername)
+		return config.Profile{}, "", fmt.Errorf("%w %q", ErrLoginUsernameMissing, expectedUsername)
 	case 1:
 		name := matches[0]
 		return cfg.Profiles[name], name, nil
 	default:
 		return config.Profile{}, "", fmt.Errorf(
-			"username %q matches multiple profiles: %s; select one explicitly",
-			expectedUsername, strings.Join(matches, ", "),
+			"username %q %w: %s; select one explicitly",
+			expectedUsername, ErrLoginUsernameAmbiguous, strings.Join(matches, ", "),
 		)
 	}
 }
@@ -293,7 +311,8 @@ func credentialProviderPresent(provider ipgw.CredentialProvider) bool {
 	}
 }
 
-func lazyPasswordCredentialProvider(ref config.CredentialRef, options config.ProviderOptions) ipgw.CredentialProvider {
+// ManagedCredentials pins the reference, loading its value only on demand.
+func ManagedCredentials(ref config.CredentialRef, options config.ProviderOptions) ipgw.CredentialProvider {
 	return ipgw.CredentialProviderFunc(func(ctx context.Context, request ipgw.CredentialRequest) (ipgw.Credential, error) {
 		provider, err := config.NewPasswordProvider(ref, options)
 		if err != nil {
@@ -408,11 +427,12 @@ func (s *Service) ListInterfaces(ctx context.Context) ([]ipgw.Interface, error) 
 
 func (s *Service) OpenDashboard(ctx context.Context, options DashboardOptions) (DashboardSession, error) {
 	loginOpts := LoginOptions{
-		RequestOptions:   options.RequestOptions,
-		Method:           options.Method,
-		Interactions:     options.Interactions,
-		ExpectedUsername: options.ExpectedUsername,
-		Credentials:      options.Credentials,
+		RequestOptions:     options.RequestOptions,
+		Method:             options.Method,
+		Interactions:       options.Interactions,
+		ExpectedUsername:   options.ExpectedUsername,
+		ExpectedCredential: options.ExpectedCredential,
+		Credentials:        options.Credentials,
 	}
 	var cfg *config.Config
 	if loginRequiresConfig(loginOpts) {
@@ -437,7 +457,7 @@ func (s *Service) OpenDashboard(ctx context.Context, options DashboardOptions) (
 	}
 	credentials := target.Credentials
 	if method == ipgw.AuthMethodPassword && !credentialProviderPresent(credentials) {
-		credentials = lazyPasswordCredentialProvider(profile.Credential, config.ProviderOptions{
+		credentials = ManagedCredentials(profile.Credential, config.ProviderOptions{
 			BaseDir: filepath.Dir(s.Paths.ConfigFile), Input: s.Input, Output: s.Output,
 		})
 	}

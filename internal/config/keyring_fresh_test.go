@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/hex"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -231,4 +232,21 @@ func (f *freshKeyringBackend) Delete(_ string, user string) error {
 	}
 	delete(f.values, user)
 	return nil
+}
+
+func TestSharedKeyringRotation(t *testing.T) {
+	st := &Store{Path: filepath.Join(t.TempDir(), "cfg", "config.yaml")}
+	cfg := Default()
+	old := Profile{Username: "sample", Credential: CredentialRef{Provider: ProviderKeyring, Reference: "shared"}}
+	cfg.Profiles = map[string]Profile{"one": old, "two": old}
+	if err := st.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	backend := newFreshKeyringBackend()
+	for i, name := range []string{"one", "two"} {
+		_, err := CommitProfileEdit(st, name, func(p Profile) (Profile, error) { p.Credential.Reference = "replacement-" + name; return p, nil }, false, true, name, ProviderOptions{Keyring: backend})
+		if err != nil || backend.deletes != i {
+			t.Fatal(err, backend.deletes)
+		}
+	}
 }

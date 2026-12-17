@@ -7,7 +7,15 @@ import (
 )
 
 // DefaultCoreVersion is the bundled protocol version shipped by the UI.
-const DefaultCoreVersion = "v1.8.1"
+const DefaultCoreVersion = "v1.9.5"
+
+// The local preview label must not turn a dev build into a trackable release.
+const DevUIVersion = "0.1.23-beta"
+const historyIntroVersion = "0.2.0-beta"
+
+func isHistoryIntro(version string) bool {
+	return strings.TrimPrefix(strings.TrimSpace(version), "ui-v") == historyIntroVersion
+}
 
 // NormalizeCoreVersion returns a trimmed core version string, falling back to
 // DefaultCoreVersion when empty or set to the development placeholder "dev".

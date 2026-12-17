@@ -1,12 +1,46 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-08-28-r2
+revision: 2026-12-18
 ---
 
 # Go SDK 参考
 
 module：`github.com/UnbalancedCat/ipgw-meta`
 根包：`ipgw`
+
+### 只读查询示例
+
+以下示例适用于 `v1.9.5`。在已初始化的 Go 模块中运行 `go get github.com/UnbalancedCat/ipgw-meta@v1.9.5` 选定公开版本。示例只查询一次网关，不读取账号配置或打印身份信息。
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+
+    ipgw "github.com/UnbalancedCat/ipgw-meta"
+)
+
+func main() {
+    client, err := ipgw.NewClient()
+    if err != nil {
+        fmt.Println("初始化失败", ipgw.CodeOf(err))
+        return
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+    state, err := client.Status(ctx)
+    if err != nil {
+        fmt.Println("查询失败", ipgw.CodeOf(err))
+        return
+    }
+    fmt.Println("网关会话状态", state.Session)
+}
+```
+
+网关状态与自助服务分开查询。读取每日流量需要自助服务认证，已有 `DashboardSession` 时可复用同一会话。业务拒绝按[帮助编号](#v19-业务帮助编号)处理。
 
 ## SDK-API-001：公开 façade
 
@@ -27,6 +61,7 @@ func (c *Client) OpenDashboard(context.Context, DashboardAuthRequest) (*Dashboar
 func (c *Client) ListSessions(context.Context, DashboardAuthRequest) ([]OnlineSession, error)
 func (c *Client) AccountSummary(context.Context, DashboardAuthRequest) (AccountSummary, error)
 func (c *Client) KickSessions(context.Context, KickSessionsRequest) (SessionKickResult, error)
+func (c *Client) ListDailyTraffic(context.Context, DashboardAuthRequest) ([]DailyTraffic, error)
 func (c *Client) ListUsageHistory(context.Context, DashboardAuthRequest, PageRequest) ([]UsageRecord, error)
 func (c *Client) ListBills(context.Context, DashboardAuthRequest, PageRequest) ([]BillRecord, error)
 func (c *Client) ListRecharges(context.Context, DashboardAuthRequest, PageRequest) ([]RechargeRecord, error)
@@ -35,12 +70,17 @@ func (s *DashboardSession) ListSessions(context.Context) ([]OnlineSession, error
 func (s *DashboardSession) AccountSummary(context.Context) (AccountSummary, error)
 func (s *DashboardSession) KickSessions(context.Context, []string) (SessionKickResult, error)
 func (s *DashboardSession) KickAllSessions(context.Context) (SessionKickResult, error)
+func (s *DashboardSession) ListDailyTraffic(context.Context) ([]DailyTraffic, error)
 func (s *DashboardSession) ListUsageHistory(context.Context, PageRequest) ([]UsageRecord, error)
 func (s *DashboardSession) ListBills(context.Context, PageRequest) ([]BillRecord, error)
 func (s *DashboardSession) ListRecharges(context.Context, PageRequest) ([]RechargeRecord, error)
 func (s *DashboardSession) Refresh(context.Context) error
 func (s *DashboardSession) Close() error
 ```
+
+`client.ListDailyTraffic(ctx, auth)` 或已打开的 `session.ListDailyTraffic(ctx)` 返回 `[]ipgw.DailyTraffic`。每项含校园自然日 `Date`（`YYYY-MM-DD`，UTC+8）与 `TrafficBytes`（`int64`）。一次只读请求取得自助服务 `/statistic/index` 当前提供的日期，无分页或补齐。明确的零保留，缺日不推算。格式变化使用 `protocol_changed` 和已有的 `dashboard_log` 分类。自助服务限流时，`Retry-After` 支持秒数与 HTTP 日期，上限为 24 小时。已有会话可接着查询 `ListUsageHistory` 等明细，无需再次认证。
+
+2026-12-15 对照同一范围的官方月统计，14 个日值之和乘 1000 与月字节数完全一致。按天数值以十进制 kB 解析，使用十进制定点换算，避免浮点误差。只读取静态 JSON，不执行页面脚本。重复日期、负数、非整字节或格式不匹配时返回 `protocol_changed`。客户端不额外查询月统计。
 
 `NewClient` 不访问网络。SDK 不读取 profile 或配置文件、不选择 keyring、不渲染 CLI，也不持有全局状态。调用者提供的 RoundTripper 不得被修改；认证 Cookie Jar 和 redirect policy 按操作隔离。
 
@@ -97,7 +137,7 @@ unsupported       internal
 
 身份不匹配时 details 可包含 expected/actual username 供直接业务调用者处理，但 CLI、日志和 evidence 必须按安全策略决定是否呈现，默认不得记录账号。
 
-产品实现只允许向 `ErrorDetails.ProtocolPart` 写入固定脱敏枚举 `cas_login`、`cas_qr`、`gateway_status`、`gateway_activation`、`gateway_logout`、`gateway_key`、`redirect`、`dashboard_sso`、`dashboard_home`、`dashboard_kick` 与 `dashboard_log`；向 `ErrorDetails.HelpID` 仅写入固定脱敏枚举 `SRUN-ARREARAGE-001`、`SRUN-RECONNECT-001` 与 `SRUN-DEVICE-LIMIT-001`；CLI 公共 JSON 边界必须清空未知值。网关状态响应因格式无法识别而返回 `protocol_changed` 时使用 `gateway_status`，不得在 details 中加入 URL、header、body、账号、IP 或其他上游内容。
+产品实现只允许向 `ErrorDetails.ProtocolPart` 写入固定脱敏枚举 `cas_login`、`cas_qr`、`gateway_status`、`gateway_activation`、`gateway_logout`、`gateway_key`、`redirect`、`dashboard_sso`、`dashboard_home`、`dashboard_kick` 与 `dashboard_log`；向 `ErrorDetails.HelpID` 仅写入固定脱敏枚举 `SRUN-ARREARAGE-001`、`SRUN-RECONNECT-001`、`SRUN-DEVICE-LIMIT-001` 与 `CAS-CREDENTIALS-001`；CLI 公共 JSON 边界必须清空未知值。在 `protocol_changed` 下，状态、注销、激活响应解析失败分别使用 `gateway_status`、`gateway_logout`、`gateway_activation`。CAS 登录页或密码提交响应无法识别时使用 `cas_login`。仅在可定位时提供阶段，不能通过此字段判断凭据是否有效。不得在 details 中加入 URL、header、body、账号、IP 或其他上游内容。
 
 ## SDK-INTERACTION-001：人工挑战
 
@@ -151,3 +191,19 @@ Observer 只接收封闭 Event：operation started/finished、protocol discovere
 - 所有网络方法接受 context、限制响应大小并设置分阶段超时。
 - `Status` offline 是成功结果；HTTPS/TLS/解析失败是 typed error。
 - SDK 的安全和成功不变量以 [`protocol-correctness.md`](../architecture/protocol-correctness.md) 为准。
+
+## v1.9 业务帮助编号
+
+用 `ipgw.BusinessHelpIDOf(err)` 检查含包装的 `authentication` 错误。可匹配 `HelpIDArrearage`（欠费）、`HelpIDReconnect`（重连）、`HelpIDDeviceLimit`（设备上限）、`HelpIDCASCredentials`（统一认证明确拒绝账号或凭据）。未识别、泛化认证失败和其他错误返回空字符串。不要推断密码错误或 Key 过期，也不要解析 Message。
+
+## 流量快照
+
+`DashboardSession.TrafficSnapshot(ctx)` 复用已校验的套餐观测并保留显示单位和小数位。`Status.TrafficSnapshot()` 仅在在线、账号明确且有读数时返回快照，网关显示精度未知。`BillingMonth(t)` 按 UTC+8 每月 1 日零点换月。
+
+`CompareTrafficSnapshots(a, b)` 可离线比较同账号、同来源、同计费月的正序读数。负数、倒序、周期不符、来源或账号不匹配及计数下降均返回 `CodeInvalidArgument`，可用 `ipgw.CodeOf(err)` 判断。`TrafficDelta.Increase` 为观测字节差，受舍入、延迟和账号多设备使用影响。零表示未观察到变化。账号标识只用于匹配，仍属于私人数据。CLI 的独立快照命令尚未提供。
+
+自助服务历史分页若收到 HTTP 429，返回可重试的 `network` 错误。调用者可用 `errors.As` 提取 `interface{ RetryAfter() time.Duration }` 读取建议等待时间，最长 24 小时，缺失或无效时为 1 分钟。SDK 不自动重复认证。
+
+### v1.9.3 流量快照的单位
+
+`TrafficSnapshot.DisplayUnit` 保留已知的显示单位，套餐原始短单位 K、M、G、T 规范为 KB、MB、GB、TB，空单位与 byte、bytes 规范为 B，二进制单位保留 KiB、MiB、GiB、TiB。大小写兼容。原始字节及显示精度不变，无单位信息的网关快照可省略该字段。

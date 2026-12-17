@@ -52,6 +52,13 @@ func RestrictPrivateFile(path string, mode os.FileMode) error {
 	return restrictPrivateFile(path, mode)
 }
 
+func preparePrivateWriteDirectory(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return restrictPrivateDirectory(dir)
+}
+
 func restrictPrivateDirectory(path string) error {
 	return os.Chmod(path, 0o700)
 }

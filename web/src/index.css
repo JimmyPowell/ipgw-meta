@@ -1,9 +1,16 @@
 @import "tailwindcss";
+@import "./components/history.css" layer(components);
+@import "./components/overlays.css" layer(components);
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
-  --font-mono: "Cascadia Mono", "JetBrains Mono", "SF Mono", ui-monospace, Consolas, "Liberation Mono", monospace;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "HarmonyOS Sans SC", "MiSans", system-ui, -apple-system, sans-serif;
+  /* Resolve CJK glyphs before generic monospace can pick a bitmap serif face. */
+  --font-mono: "Cascadia Mono", "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", "DejaVu Sans Mono", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "HarmonyOS Sans SC", "MiSans", ui-monospace, monospace;
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.25rem;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.125rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -69,10 +76,11 @@ body,
 
 body {
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* A technical value can still have an ordinary Chinese input hint. */
+.font-mono::placeholder {
+  font-family: var(--font-sans);
 }
 
 /* Remove ugly native browser number spinners */
@@ -212,4 +220,62 @@ input[type="number"] {
 .wails-no-drag {
   --wails-draggable: no-drag;
   -webkit-app-region: no-drag;
+}
+
+/* Extend the hit target without moving the glyph or the adjacent label. */
+.help-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  flex-shrink: 0;
+  vertical-align: middle;
+  cursor: help;
+}
+.help-trigger::after {
+  content: "";
+  position: absolute;
+  inset: -.25rem;
+}
+
+summary.disclosure {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  list-style: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+summary.disclosure::marker { content: ""; }
+summary.disclosure::-webkit-details-marker { display: none; }
+.disclosure-chevron { flex: none; }
+:is(details[open] > summary, button[aria-expanded="true"]) > .disclosure-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-chevron { transition: transform 150ms ease; }
+}
+
+.rule-link {
+  border-radius: .5rem;
+  padding: .625rem .75rem;
+  cursor: pointer;
+}
+.inline-action {
+  color: #047857;
+  font-weight: 500;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.dark .inline-action { color: #6ee7b7; }
+:is(.rule-link, .inline-action):enabled:hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.rule-link:is(:hover, :focus-visible) > svg { color: var(--foreground); }
+:is(.rule-link, .inline-action):enabled:active {
+  background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+:is(.rule-link, .inline-action, .help-trigger, summary.disclosure):focus-visible {
+  outline: 2px solid #14b8a6;
+  outline-offset: -2px;
 }
