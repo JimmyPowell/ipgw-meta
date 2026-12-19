@@ -8,7 +8,7 @@
   - GHCR：`ghcr.io/unbalancedcat/ipgw-meta/ipgw-web`
 - **核心能力**　使用统一身份认证密码、扫码、短信或 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 登录校园网。按出口查看状态、配置自动重连或管理在线设备。IPGW Key 仅可用于网关登录。
 - **流量与账单**　支持全年热力图、结算趋势、月度缴费和按账号保存历史。流量按十进制 GB 显示，原始字节数不变。查看[示例界面](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/webui.md#界面一览)。
-- **版本核对**　在「设置与安全 → 版本与安全更新」查看 WebUI 和内置内核版本，手机端从「系统 → 关于」进入。[官网](https://ipgw.unbalancedcat.cn/)提供在线体验和部署指南。
+- **版本核对**　在「设置与安全 → 版本与安全更新」查看 WebUI 和内置内核版本，手机端从「系统 → 关于」进入。[官网](https://ipgw-meta.unbalancedcat.cn/)提供在线体验和部署指南。
 
 ---
 

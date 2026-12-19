@@ -24,21 +24,51 @@ test("the home tab and share title lead with the brand while guides lead with th
   await expect(page).toHaveTitle("桌面 GUI | IPGW-Meta");
 });
 
-test("a search click before hydration opens the palette once the module loads", async ({ page }) => {
+async function beforePaletteLoads(page, path, action) {
   let resume;
   const delayed = new Promise(resolve => { resume = resolve; });
   await page.route(/\/Palette\.[^/]+\.js$/, async route => { await delayed; await route.continue(); });
-  await page.goto("/getting-started/cli/", { waitUntil: "domcontentloaded" });
   try {
-    await trigger(page).click();
-    await expect(trigger(page)).toHaveAttribute("aria-busy", "true");
-    await expect(palette(page)).toBeHidden();
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    // Local preview doesn't run Rocket Loader. Check the shipped opt-out as well as the click.
+    await expect(page.locator('.nav-tools script[data-cfasync="false"]')).toHaveCount(1);
+    await action();
   } finally { resume(); }
-  await expect(search(page)).toBeFocused();
-  await expect(trigger(page)).not.toHaveAttribute("aria-busy");
-  await page.keyboard.press("Escape");
+}
+
+for (const path of ["/", "/getting-started/cli/"]) {
+  test("a search click before hydration opens the palette once the module loads on " + path, async ({ page }) => {
+    await beforePaletteLoads(page, path, async () => {
+      await trigger(page).locator("svg").click();
+      await expect(trigger(page)).toHaveAttribute("aria-busy", "true");
+      await expect(palette(page)).toBeHidden();
+    });
+    await expect(search(page)).toBeFocused();
+    await expect(trigger(page)).not.toHaveAttribute("aria-busy");
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toBeHidden();
+    await trigger(page).click();
+    await expect(search(page)).toBeFocused();
+    await expect(trigger(page)).not.toHaveAttribute("aria-busy");
+  });
+}
+
+test("cancelling a pending search prevents a late dialog", async ({ page }) => {
+  await beforePaletteLoads(page, "/", async () => {
+    await trigger(page).evaluate(button => {
+      button.addEventListener("ipgw:palette-ready", () => { window.searchReady = true; }, { once: true });
+    });
+    for (const key of ["Escape", "Tab", null]) {
+      await trigger(page).click();
+      await expect(trigger(page)).toHaveAttribute("aria-busy", "true");
+      if (key) await page.keyboard.press(key);
+      else await page.locator(".intro h1").click();
+      await expect(trigger(page)).not.toHaveAttribute("aria-busy");
+    }
+  });
+  await page.waitForFunction(() => window.searchReady);
   await expect(palette(page)).toBeHidden();
-  await trigger(page).click();
+  await page.keyboard.press("Control+k");
   await expect(search(page)).toBeFocused();
 });
 

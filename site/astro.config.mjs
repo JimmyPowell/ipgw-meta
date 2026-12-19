@@ -1,13 +1,15 @@
+import { readFileSync } from 'node:fs';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
+const hostname = readFileSync(new URL('./public/CNAME', import.meta.url), 'utf8').trim();
+const allowedHosts = ['ipgw-meta-dev.unbalancedcat.cn'];
+
 export default defineConfig({
-  site: 'https://ipgw.unbalancedcat.cn',
-  server: {
-    allowedHosts: ['ipgw-dev.unbalancedcat.cn'],
-  },
+  site: `https://${hostname}`,
+  server: { allowedHosts },
   integrations: [
     react(),
     starlight({
@@ -46,7 +48,7 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
-    server: { allowedHosts: ['ipgw-dev.unbalancedcat.cn'] },
-    preview: { allowedHosts: ['ipgw-dev.unbalancedcat.cn'] },
+    server: { allowedHosts },
+    preview: { allowedHosts },
   },
 });

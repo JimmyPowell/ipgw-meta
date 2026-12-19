@@ -5,13 +5,16 @@ import "@xterm/xterm/css/xterm.css";
 import type { Question } from "../../../../web/src/demo/cli";
 import { exampleRun } from "./cliParser";
 import { routePreviewScroll } from "./scrollFocus";
-import { randomStyle, parseCommand, previewInput, prompt, renderCommand, shortcuts, TAB_COMPLETIONS, VERSION, type Parsed, type Reply } from "./cliEngine";
+import { logoRows, randomStyle, parseCommand, previewInput, prompt, renderCommand, shortcuts, TAB_COMPLETIONS, VERSION, type DisplayLine, type Parsed, type Reply } from "./cliEngine";
 
 interface Props {
   ready: boolean;
   paused: boolean;
+  selected: boolean;
   request(parsed: Parsed): Promise<Reply>;
 }
+const eraseScreen = "\x1b[2J\x1b[H\x1b[3J";
+const eraseLine = "\r\x1b[2K";
 const credentialChoices = ["keyring", "prompt", "env:IPGW_PASSWORD", "file:/demo/campus"];
 type Activity = "confirm" | "credentials" | { ip: string; interval: number };
 const darkTheme = {
@@ -29,7 +32,7 @@ const lightTheme = {
   brightMagenta: "#9333ea", brightCyan: "#0369a1", brightWhite: "#ffffff",
 };
 const currentTheme = () => document.documentElement.dataset.theme === "dark" ? darkTheme : lightTheme;
-export function XtermCli({ ready, paused, request }: Props) {
+export function XtermCli({ ready, paused, selected, request }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const [activity, setActivity] = useState<Activity>();
@@ -39,14 +42,14 @@ export function XtermCli({ ready, paused, request }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const suspended = useRef(paused);
-  const syncTimer = useRef<() => void>(undefined);
+  const syncView = useRef<() => void>(undefined);
 
   // Do not recreate xterm when closing a document demo. Its history, input and
   // virtual files stay in the current article, and a late reply sees this flag.
   useLayoutEffect(() => {
     suspended.current = paused;
-    syncTimer.current?.();
-  }, [paused]);
+    syncView.current?.();
+  }, [paused, selected]);
 
   useEffect(() => {
     if (!ready) return;
@@ -70,14 +73,54 @@ export function XtermCli({ ready, paused, request }: Props) {
       const canvas = host.current;
       const box = canvas.parentElement!;
       const wide = matchMedia("(min-width: 1024px)");
+      let started = false;
       function fitTerminal() {
         if (!box.clientWidth || !box.clientHeight) return;
         canvas.style.removeProperty("--scale");
-        const cols = fit.proposeDimensions()?.cols;
-        if (wide.matches && cols && cols < 96) canvas.style.setProperty("--scale", String(cols / 96));
+        // If xterm opened in a closed document dialog, ask it to remeasure its cells.
+        if (!started) term.resize(term.cols, term.rows);
+        const available = fit.proposeDimensions()?.cols;
+        if (!available) return;
+        if (wide.matches && available < 96) canvas.style.setProperty("--scale", String(available / 96));
         fit.fit();
+        if (!started) {
+          started = true;
+          enqueue(() => run("ipgw-meta logo --style " + randomStyle()));
+          enqueue(() => run("ipgw-meta status"));
+          setLoaded(true);
+        }
       }
-      fitTerminal();
+      // xterm reflows cells, not ANSI artwork. Retain only committed display
+      // lines and references to generated banners, never drafts or requests.
+      const lines: DisplayLine[] = [];
+      let cols = term.cols;
+      function display(entries: DisplayLine[]) {
+        return entries.map(line => typeof line === "string" ? line : logoRows(line, cols).join("\n")).join("\n");
+      }
+      function print(output: string | DisplayLine[]) {
+        const entries = typeof output === "string" ? [output] : output;
+        const added = entries.flatMap<DisplayLine>(line => typeof line === "string" ? line.split("\n") : [line]);
+        lines.push(...added);
+        const limit = (term.options.scrollback ?? 0) + term.rows;
+        if (lines.length > limit) lines.splice(0, lines.length - limit);
+        term.writeln(typeof output === "string" ? output : display(output));
+      }
+      function commit(text: string) {
+        term.write(eraseLine);
+        print(prompt + text);
+      }
+      function clearScreen() {
+        lines.length = 0;
+        term.write(eraseScreen);
+      }
+      function reflow() {
+        const previous = cols;
+        cols = term.cols;
+        if (previous !== cols && lines.some(line => typeof line !== "string" && logoRows(line, previous) !== logoRows(line, cols))) {
+          term.writeln(eraseScreen + display(lines));
+        }
+        redraw(caret);
+      }
       // xterm owns wheel scrolling, but its viewport isn't a native touch
       // scroller. Translate an engaged swipe using the displayed row height.
       const detachScroll = routePreviewScroll(shell.current, () => {
@@ -121,7 +164,10 @@ export function XtermCli({ ready, paused, request }: Props) {
           });
         }, remaining);
       }
-      syncTimer.current = scheduleCheck;
+      syncView.current = () => {
+        scheduleCheck();
+        if (!suspended.current) fitTerminal();
+      };
       function enqueue(action: () => void | Promise<void>) {
         queue = queue.then(() => { if (!disposed) return action(); });
       }
@@ -141,7 +187,7 @@ export function XtermCli({ ready, paused, request }: Props) {
         let end = Math.min(chars.length, start + cells);
         while (stringWidth(chars.slice(start, end).join("")) > cells) end--;
         const back = stringWidth(chars.slice(caret, end).join(""));
-        term.write("\r\x1b[2K" + prompt + (start ? "…" : "") + chars.slice(start, end).join("")
+        term.write(eraseLine + prompt + (start ? "…" : "") + chars.slice(start, end).join("")
           + (back ? "\x1b[" + back + "D" : ""));
       }
       function edit(start: number, remove: number, text = "") {
@@ -168,17 +214,20 @@ export function XtermCli({ ready, paused, request }: Props) {
       }
       function cancel() {
         const active = running ?? waiting?.parsed;
-        if (!active?.json) term.writeln("^C");
+        if (!active?.json) {
+          if (running) print("^C");
+          else commit("^C");
+        }
         if (active) {
           const reason = running ? "保活已停止，未执行注销。" : "已取消。";
-          term.writeln(renderCommand({ ...active, code: "network", error: reason + " (130)" }));
+          print(renderCommand({ ...active, code: "network", error: reason + " (130)" }));
         }
         finish();
       }
       async function execute(parsed: Parsed) {
         let reply: Reply | undefined;
         let error: string | undefined;
-        if (parsed.command === "clear") term.write("\x1b[2J\x1b[H\x1b[3J");
+        if (parsed.command === "clear") clearScreen();
         if (parsed.request) {
           try { reply = await request(parsed); }
           catch { error = "演示请求未完成，请重试。"; }
@@ -188,7 +237,7 @@ export function XtermCli({ ready, paused, request }: Props) {
           const { question } = reply;
           waiting = { parsed, question };
           setActivity(question.field === "credentials" ? "credentials" : "confirm");
-          term.writeln(question.message + (question.field === "credentials" ? "\n" + credentialChoices.join(" / ") : " [y/N]"));
+          print(question.message + (question.field === "credentials" ? "\n" + credentialChoices.join(" / ") : " [y/N]"));
           term.write(prompt);
           return;
         }
@@ -197,10 +246,10 @@ export function XtermCli({ ready, paused, request }: Props) {
           if (!running) {
             running = { ...parsed, request: { ...parsed.request, profile, phase: "tick" } };
             setActivity({ ip, interval: interval_seconds });
-            if (!parsed.json) term.writeln("保活已启动，按 Ctrl+C 停止。");
+            if (!parsed.json) print("保活已启动，按 Ctrl+C 停止。");
           }
           if (!parsed.json && (outcome !== "already_online" || !parsed.request?.phase))
-            term.writeln(renderCommand(parsed, reply, undefined, term.cols));
+            print(renderCommand(parsed, reply));
           // A deliberate disconnect does not postpone the next scheduled check.
           if (parsed.request?.phase !== "disconnect") {
             remaining = interval_seconds * 1000;
@@ -208,8 +257,8 @@ export function XtermCli({ ready, paused, request }: Props) {
           }
           return;
         }
-        const output = renderCommand(parsed, reply, error, term.cols);
-        if (output) term.writeln(output);
+        const output = renderCommand(parsed, reply, error);
+        if (output) print(output);
         finish();
       }
       async function answer(value: string) {
@@ -218,7 +267,7 @@ export function XtermCli({ ready, paused, request }: Props) {
         const accepted = question.field === "credentials" ? credentialChoices.find(c => c === value) :
           /^y(es)?$/i.test(value) ? "y" : undefined;
         if (!accepted) return cancel();
-        term.write("\r\x1b[2K" + prompt + accepted + "\r\n");
+        commit(accepted);
         const options = { ...parsed.request };
         if (question.field === "credentials") options.credentials = ["demo-9=" + accepted];
         else {
@@ -233,7 +282,7 @@ export function XtermCli({ ready, paused, request }: Props) {
         if (running) return;
         if (waiting) return answer(line.trim());
         const parsed = parseCommand(line, jsonRef.current);
-        term.write("\r\x1b[2K" + prompt + (parsed.command === "unknown" ? "" : line) + "\r\n");
+        commit(parsed.command === "unknown" ? "" : line);
         if (line.trim() && parsed.command !== "unknown" && history.at(-1) !== line) history.push(line);
         clearLine();
         if (!line.trim()) return finish();
@@ -247,14 +296,17 @@ export function XtermCli({ ready, paused, request }: Props) {
         if (!matches.length) return;
         let common = matches[0];
         while (!matches.every(c => c.startsWith(common))) common = common.slice(0, -1);
-        if (common === partial && matches.length > 1) term.write("\r\n" + matches.join("  ") + "\r\n");
+        if (common === partial && matches.length > 1) {
+          commit(prefix + common);
+          print(matches.join("  "));
+        }
         input = prefix + common;
         redraw();
       }
       const observer = new ResizeObserver(fitTerminal);
       observer.observe(box);
       wide.addEventListener("change", fitTerminal);
-      const resize = term.onResize(() => enqueue(() => redraw(caret)));
+      const resize = term.onResize(() => enqueue(reflow));
       const keyboard = term.onData(data => enqueue(async () => {
         for (const key of data.match(/\x1b\[[0-?]*[ -/]*[@-~]|\x1bO.|\r\n|[^\p{Cc}\p{Cf}]+|[\s\S]/gu) ?? []) {
           if (disposed) break;
@@ -278,7 +330,7 @@ export function XtermCli({ ready, paused, request }: Props) {
               redraw();
               break;
             case "\t": if (!waiting) complete(); break;
-            case "\x0c": term.write("\x1b[2J\x1b[H\x1b[3J"); redraw(caret); break;
+            case "\x0c": clearScreen(); redraw(caret); break;
             default:
               if (!/[\p{Cc}\p{Cf}]/u.test(key)) edit(caret, 0, key);
           }
@@ -305,7 +357,7 @@ export function XtermCli({ ready, paused, request }: Props) {
         },
       };
       cleanup = () => {
-        syncTimer.current = undefined;
+        syncView.current = undefined;
         controls.current = null;
         detachScroll?.();
         canvas.removeEventListener("paste", paste, true);
@@ -317,9 +369,7 @@ export function XtermCli({ ready, paused, request }: Props) {
         keyboard.dispose();
         term.dispose();
       };
-      enqueue(() => run("ipgw-meta logo --style " + randomStyle()));
-      enqueue(() => run("ipgw-meta status"));
-      setLoaded(true);
+      fitTerminal();
       if (hadFocus) term.focus();
     }
     void init().catch(() => { if (!disposed) setFailed(true); });

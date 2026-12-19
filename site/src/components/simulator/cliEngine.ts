@@ -31,14 +31,15 @@ function table(headers: string[], rows: string[][]) {
   return [dim(line(headers)), ...rows.map(line)].join("\n");
 }
 
-function renderLogo(style: LogoStyle, cols: number) {
-  const rows = (key: Style) => {
-    const variants = logos[key].layouts;
-    return variants.reduce((best, next) => cols >= next.minCols ? next : best).rows;
-  };
-  // xterm.writeln supplies the final newline, including after the last blank row.
-  const lines = style === "all" ? styles.flatMap(key => [logos[key].heading, ...rows(key), ""]) : [...rows(style), ""];
-  return lines.join("\n");
+// Resolve the style once, but choose its generated CLI layout at display time.
+// A banner is one logical entry even when its artwork spans multiple rows.
+type Banner = (typeof logos)[Style];
+export type DisplayLine = string | Banner;
+export function logoRows(banner: Banner, cols: number) {
+  return banner.layouts.reduce((best, next) => cols >= next.minCols ? next : best).rows;
+}
+function renderLogo(style: LogoStyle): DisplayLine[] {
+  return style === "all" ? styles.flatMap(key => [logos[key].heading, logos[key], ""]) : [logos[style], ""];
 }
 
 function bytes(n: number) {
@@ -137,7 +138,7 @@ const help = {
   "帮助": "help <命令>  ·  Tab 补全  ·  ↑ ↓ 历史记录  ·  Ctrl+C 停止",
 };
 const update = { current_version: VERSION, latest_version: VERSION, platform: "linux/amd64", update_available: false };
-export function renderCommand(parsed: Parsed, reply?: Reply, error?: string, cols = 100) {
+export function renderCommand(parsed: Parsed, reply?: Reply, error?: string): string | DisplayLine[] {
   const { command, json } = parsed;
   const topic = command === "unknown" ? parsed.topic ?? "cli" : command;
   const name = topic === "account" ? "account.summary" : topic.replace(" ", ".");
@@ -154,7 +155,7 @@ export function renderCommand(parsed: Parsed, reply?: Reply, error?: string, col
     if (reply.command === "profile export") output += " " + parsed.request?.file;
   } else if (command === "logo" && parsed.style) {
     data = { available_styles: styles, style: parsed.style };
-    if (!json) output = renderLogo(parsed.style, cols);
+    if (!json) return renderLogo(parsed.style);
   } else if (command === "version") {
     data = { version: VERSION };
     output = "IPGW-Meta " + VERSION;
@@ -175,5 +176,5 @@ export function renderCommand(parsed: Parsed, reply?: Reply, error?: string, col
   if (json) return JSON.stringify({ schema_version: 1, command: name, ok: !fault, ...(fault ? { error: fault } : { data }) }, null, 2);
   if (fault) return (output ? output + "\n" : "") + red(fault.message);
   const banner = command === "doctor" || command === "update" || (command === "help" && !parsed.topic);
-  return banner ? renderLogo(randomStyle(), cols) + "\n" + output : output;
+  return banner ? [...renderLogo(randomStyle()), output] : output;
 }

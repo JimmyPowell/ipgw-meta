@@ -33,13 +33,18 @@ test("document CLI is lazy, keeps the article position and resumes a single rema
   const app = desktop(page).locator("body");
   await app.evaluate(() => {
     window.ticks = 0;
+    window.disconnects = 0;
     window.addEventListener("message", ({ data }) => {
-      if (data?.type === "ipgw-demo:cli" && data.phase === "tick") window.ticks++;
+      if (data?.type !== "ipgw-demo:cli") return;
+      if (data.phase === "tick") window.ticks++;
+      if (data.phase === "disconnect") window.disconnects++;
     });
   });
   const ticks = () => app.evaluate(() => window.ticks);
   await button(dialog, "保活演示").click();
+  await expect(output).toContainText("保活已启动");
   await button(dialog, "模拟断线").click();
+  await expect.poll(() => app.evaluate(() => window.disconnects)).toBe(1);
   await expect(output).toContainText("等待下轮检查");
   await page.clock.fastForward(5000);
   await button(dialog, "关闭全屏体验").click();
@@ -58,6 +63,7 @@ test("document CLI is lazy, keeps the article position and resumes a single rema
   await page.clock.fastForward(4500);
   await expect(output).toContainText(/等待下轮检查[\s\S]*已重新登录/);
   expect(await ticks()).toBe(1);
+  expect(await app.evaluate(() => window.disconnects)).toBe(1);
   await button(dialog, "停止保活").click();
   await expect(output).toContainText("保活已停止");
   await page.keyboard.press("Escape");

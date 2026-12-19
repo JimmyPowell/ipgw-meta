@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ipgw.unbalancedcat.cn/">官网与在线体验</a> ·
+  <a href="https://ipgw-meta.unbalancedcat.cn/">官网与在线体验</a> ·
   <a href="#选择适合你的版本">选择版本</a> ·
   <a href="#快速安装">快速安装</a> ·
   <a href="#主要功能">主要功能</a> ·

@@ -1,6 +1,6 @@
 # IPGW-Meta 文档中心
 
-第一次使用可从[项目首页](../README.md)选择版本，也可在[官网](https://ipgw.unbalancedcat.cn/)体验使用虚构数据的桌面端、移动 WebUI 和命令行。桌面和 WebUI 使用 `ui-v*` 标签，CLI 和 Go SDK 使用 `v*` 标签。具体版本及下载文件请查看[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)。
+第一次使用可从[项目首页](../README.md)选择版本，也可在[官网](https://ipgw-meta.unbalancedcat.cn/)体验使用虚构数据的桌面端、移动 WebUI 和命令行。桌面和 WebUI 使用 `ui-v*` 标签，CLI 和 Go SDK 使用 `v*` 标签。具体版本及下载文件请查看[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)。
 
 ## 安装与升级
 

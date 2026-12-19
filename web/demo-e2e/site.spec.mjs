@@ -1,5 +1,7 @@
+import { stripVTControlCharacters } from "node:util";
 import { test as base, expect } from "@playwright/test";
 import downloads from "../../site/src/download-versions.json" with { type: "json" };
+import banners from "../../site/src/components/simulator/cliBanner.generated.json" with { type: "json" };
 
 const test = base.extend({
   site: async ({ page, baseURL }, use) => {
@@ -1156,6 +1158,104 @@ test("xterm renders the startup logo and accepts typed styles and JSON", async (
   await expect(output).toContainText(/"available_styles":\s*\[\s*"pixel",\s*"shade",\s*"ascii"\s*\]/);
   await expect(output).toContainText(/"style":\s*"shade"/);
   await expect(output).not.toContainText("▓▓");
+});
+
+const bannerRows = (style, layout) => banners[downloads.cli][style].layouts[layout].rows
+  .map(row => stripVTControlCharacters(row).trimEnd());
+const terminalRows = async output => (await output.locator("[aria-posinset]").allTextContents())
+  .map(row => row.trimEnd()).filter(Boolean);
+
+test("terminal refits its startup banner after a hidden resize without replaying commands", async ({ page, site }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await scrollToDemo(page);
+  await button(page, "命令行").click();
+  const terminal = page.locator(".terminal-window");
+  const output = terminal.locator(".xterm-accessibility-tree");
+  const input = terminal.locator("textarea");
+  await expect(output).toContainText("Username");
+  const style = (await output.textContent()).match(/ipgw-meta logo --style (pixel|shade|ascii)/)[1];
+  const requests = await site.locator("main").evaluateHandle(main => {
+    const commands = [];
+    main.ownerDocument.defaultView.addEventListener("message", ({ data }) => {
+      if (data?.type === "ipgw-demo:cli") commands.push(data.command);
+    });
+    return commands;
+  });
+  const check = async layout => {
+    await expect.poll(async () => {
+      const rows = await terminalRows(output);
+      return rows.slice(0, rows.findIndex(row => row.includes("ipgw-meta status")));
+    }).toEqual(["❯ ipgw-meta logo --style " + style, ...bannerRows(style, layout)]);
+  };
+  await check(2);
+  await button(terminal, "status").click();
+  await expect(output).toContainText(/Username[\s\S]*Username/);
+  await button(terminal, "--json").click();
+  await input.pressSequentially("sttus");
+  await input.press("Home");
+  await input.press("ArrowRight");
+  await input.press("ArrowRight");
+  await button(page, "桌面").click();
+  await page.setViewportSize({ width: 390, height: 910 });
+  await button(page, "命令行").click();
+  await check(0);
+  await expect(output).toContainText(/Username[\s\S]*Username[\s\S]*sttus\s*$/);
+  await input.press("a");
+  await expect(output).toContainText(/❯ status\s*$/);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await button(page, "命令行").click();
+  await check(2);
+  await expect(button(terminal, "--json")).toHaveAttribute("aria-pressed", "true");
+  await input.press("ArrowUp");
+  await expect(output).toContainText(/ipgw-meta status\s*$/);
+  await input.press("ArrowDown");
+  await expect(output).toContainText(/❯ status\s*$/);
+  expect(await requests.jsonValue()).toEqual(["status"]);
+  await input.press("Control+l");
+  await expect(output).not.toContainText("Username");
+  await page.setViewportSize({ width: 390, height: 910 });
+  await button(page, "命令行").click();
+  await expect.poll(() => terminalRows(output)).toEqual(["❯ status"]);
+});
+
+test("terminal reselects all three generated logo layouts in fullscreen and respects clear", async ({ page, site }) => {
+  await button(page, "命令行").click();
+  await button(page, "全屏体验").click();
+  const terminal = page.locator(".terminal-window");
+  const output = terminal.locator(".xterm-accessibility-tree");
+  const input = terminal.locator("textarea");
+  await expect(output).toContainText("Username");
+  await button(terminal, "清屏").click();
+  await input.pressSequentially("logo --style all");
+  await input.press("Enter");
+  await expect(output).toContainText("Style C");
+  // Use the actual terminal font and fullscreen margins, not an assumed desktop font.
+  const middle = await terminal.locator(".xterm-rows").evaluate(el => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const css = getComputedStyle(el);
+    ctx.font = css.fontSize + " " + css.fontFamily;
+    return Math.round(innerWidth - el.offsetWidth + 76 * ctx.measureText("W").width);
+  });
+  for (const [width, layout] of [[390, 0], [middle, 1], [1360, 2]]) {
+    await page.setViewportSize({ width, height: 1300 });
+    await button(page, "命令行").click();
+    const rows = ["pixel", "shade", "ascii"].flatMap(style =>
+      [stripVTControlCharacters(banners[downloads.cli][style].heading), ...bannerRows(style, layout)]);
+    // Only the headings may wrap at phone widths. Include all output to detect leftover artwork.
+    const expected = ["❯ logo --style all", ...rows, "❯"];
+    if (layout === 0) {
+      const compact = lines => lines.join("").replace(/\s+/g, "");
+      await expect.poll(async () => compact(await terminalRows(output))).toBe(compact(expected));
+    } else {
+      await expect.poll(() => terminalRows(output)).toEqual(expected);
+    }
+    await expect(output).not.toContainText("ipgw-meta status");
+  }
+  await button(terminal, "清屏").click();
+  await expect.poll(() => terminalRows(output)).toEqual(["❯"]);
+  await page.setViewportSize({ width: 390, height: 910 });
+  await button(page, "命令行").click();
+  await expect.poll(() => terminalRows(output)).toEqual(["❯"]);
 });
 
 test("terminal changes palette in place and keeps an editable command", async ({ page, site }) => {

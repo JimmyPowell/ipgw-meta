@@ -53,7 +53,7 @@ Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，�
 
 桌面端与 WebUI 共用 `ui-v*` 版本线。请从 [GitHub Releases](https://github.com/UnbalancedCat/ipgw-meta/releases) 选择所需版本。`ui-v0.2.1-beta` 内置 `v1.9.5` 内核，升级前请查看[选包、校验和兼容性提醒](../operations/ui-install.md)。
 
-从桌面或宽屏 WebUI 的「设置与安全」进入「版本与安全更新」，手机端从「系统 → 关于」进入。点击「[IPGW-Meta 官网 ↗](https://ipgw.unbalancedcat.cn/)」可查看文档和下载。桌面用系统浏览器打开，WebUI 用新标签页打开。没有跳转时可复制网址。官网在线演示只提示「已在官网」。
+从桌面或宽屏 WebUI 的「设置与安全」进入「版本与安全更新」，手机端从「系统 → 关于」进入。点击「[IPGW-Meta 官网 ↗](https://ipgw-meta.unbalancedcat.cn/)」可查看文档和下载。桌面用系统浏览器打开，WebUI 用新标签页打开。没有跳转时可复制网址。官网在线演示只提示「已在官网」。
 
 客户端只检查 `ui-v*` 更新。内核版本来自当前构建。自行构建时显示「源码构建」，有 Git 构建信息时附前 12 位提交号。开发版在侧栏和手机关于页优先标为 DEV，测试版标为 BETA。
 
@@ -370,7 +370,7 @@ Windows 桌面静默读取最多等待 5 秒。只有钥匙串暂时不可用时
 
 受限文件位于运行端配置目录的 `secrets` 下，内容未加密。每次输入只保存账号和偏好。输入新凭据时默认统一身份认证密码，已有引用默认使用时确认，编辑时可以保留当前引用。网关专用的 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 无法查询账单或设备，可改用扫码或本次输入[统一身份认证密码](https://pass.neu.edu.cn/tpass/pwd)。服务管理页只接收部署者提供的 WebUI 管理令牌。
 
-- 桌面用已鉴权的 `POST /api/v1/desktop/open-help` 打开系统浏览器。`target` 仅支持 `cas_reset`、`ipgw_key` 和 `website`。其中 `website` 固定打开 [IPGW-Meta 官网](https://ipgw.unbalancedcat.cn/)，接口不接受自定义地址。独立 WebUI 在访问者浏览器中打开新标签页。
+- 桌面用已鉴权的 `POST /api/v1/desktop/open-help` 打开系统浏览器。`target` 仅支持 `cas_reset`、`ipgw_key` 和 `website`。其中 `website` 固定打开 [IPGW-Meta 官网](https://ipgw-meta.unbalancedcat.cn/)，接口不接受自定义地址。`ui-v0.2.1-beta` 内置的旧网址仍可通过 HTTPS 跳转到新官网。独立 WebUI 在访问者浏览器中打开新标签页。
 - 新增时传 `create_only=true` 和可选 `default_if_first=true`，仅在原配置为空时自动设为默认。添加同步配置不设置默认。删除默认项时可向 `DELETE /api/v1/profiles/{name}` 传 `successor`，省略则清空。删除与接替在同一次配置提交中完成。
 - 更换凭据创建新的独立条目。旧文件由用户手动清理，旧钥匙串项在同一配置文件中仍有引用时保留，其他配置文件无法判断。`cleanup_warning` 表示需要核对旧项。发生 `purpose_save_failed` 或 `commit_uncertain` 时先重新读取配置，再决定是否需要重试。用途声明与授权仍按 [ADR-0036](../architecture/decisions/ADR-0036-ui-background-authorization.md) 分开处理。
 - 正式安装首次进入首页时静默建立版本基线，首次进入「套餐与账单」可关闭引导卡片。有旧版本记录的升级用户看到「本次更新」，只有账号或历史的用户看到「本版新内容」。已配置保存或同步时隐藏设置推荐。

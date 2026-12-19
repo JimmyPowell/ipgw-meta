@@ -1,6 +1,6 @@
 # IPGW-Meta Agent 导航
 
-本仓库是东北大学校园网认证 Go SDK、跨平台命令行客户端（`ipgw` / `ipgw-meta` / `ipgw-legacy`）、桌面端 / 无头 WebUI（`ipgw-gui` / `ipgw-web`）以及官方网站（`site/` -> `https://ipgw.unbalancedcat.cn`）的统一仓库，产品规范位于 [`docs/`](docs/README.md)。
+本仓库是东北大学校园网认证 Go SDK、跨平台命令行客户端（`ipgw` / `ipgw-meta` / `ipgw-legacy`）、桌面端 / 无头 WebUI（`ipgw-gui` / `ipgw-web`）以及官方网站（`site/` -> `https://ipgw-meta.unbalancedcat.cn`）的统一仓库，产品规范位于 [`docs/`](docs/README.md)。
 
 ## 强制安全与协议约束
 

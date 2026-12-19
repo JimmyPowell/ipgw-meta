@@ -377,7 +377,7 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
           engage(event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch" ? "cli" : undefined);
         }}
         onFocus={e => { if (e.target.matches(":focus-visible")) setActive("cli"); }}>
-        <XtermCli key={generation} ready={ready} paused={paused} request={request}/>
+        <XtermCli key={generation} ready={ready} paused={paused} selected={active === "cli"} request={request}/>
       </div>
       <div className="desktop-window" {...interaction("desktop")}>
         <div className="desktop-screen">{generation > 0 && <iframe key={generation} ref={desktop} src={url} title="IPGW-Meta 客户端交互演示"

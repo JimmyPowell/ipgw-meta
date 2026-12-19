@@ -229,6 +229,77 @@ test("the whole Meta suffix stays visible through the last wheel steps", async (
   }
 });
 
+test("download streams keep their rhythm on narrow screens and their position across resizes", async ({ page }) => {
+  // Install on the empty page before the showcase can create its demo frames.
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#install");
+  const install = page.locator("#install");
+  await install.locator("astro-island[ssr]").waitFor({ state: "detached" });
+  await page.evaluate(() => document.fonts.ready);
+  const streams = install.locator(".install-stream canvas");
+  await expect(streams).toHaveCount(2);
+  // Track the first grain on each side, before canvas rasterization rounds subpixel movement.
+  await streams.evaluateAll(elements => elements.forEach(canvas => {
+    const ctx = canvas.getContext("2d");
+    const { clearRect, fillRect } = ctx;
+    let first;
+    ctx.clearRect = function (...args) {
+      first = true;
+      clearRect.apply(this, args);
+    };
+    ctx.fillRect = function (x, y, w, h) {
+      if (first) {
+        first = false;
+        canvas.sample = { width: canvas.clientWidth, u: x / canvas.clientWidth, v: y / canvas.clientHeight };
+      }
+      fillRect.call(this, x, y, w, h);
+    };
+  }));
+  const samples = () => streams.evaluateAll(elements => elements.map(el => el.sample));
+  const toggle = page.locator(".motion-toggle").first();
+  await page.clock.pauseAt(Date.now() + 2000);
+  let previous;
+  for (const [width, height] of [[320, 720], [390, 844], [844, 390], [1920, 960], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await install.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect.poll(() => streams.evaluateAll(elements =>
+      elements.every(el => el.sample?.width === el.clientWidth))).toBe(true);
+    const [left, right] = await streams.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
+    expect(left.width).toBeGreaterThanOrEqual(400);
+    expect(right.width).toBe(left.width);
+    if (width <= 844) {
+      expect(left.right).toBeGreaterThan(right.left);
+      expect(await install.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(install.locator(".install-stream")).toHaveCSS("pointer-events", "none");
+      await expect(install.locator(".install-stream")).toHaveCSS("z-index", "-1");
+      await expect(install.locator(".command button")).toBeEnabled();
+    }
+    const before = await samples();
+    if (previous) {
+      before.forEach(({ u, v }, i) => {
+        expect(u).toBeCloseTo(previous[i].u, 6);
+        expect(v).toBeCloseTo(previous[i].v, 6);
+      });
+    }
+    await page.clock.runFor(256);
+    expect(await samples(), "system reduced motion").toEqual(before);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(toggle).toBeEnabled();
+    await page.clock.runFor(512);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(toggle).toBeDisabled();
+    previous = await samples();
+    previous.forEach(({ u, v, width: margin }, i) => {
+      // At every screen size the same seeded grain travels ~3 CSS px in half a second.
+      const distance = (u - before[i].u) * margin;
+      expect(distance).toBeGreaterThan(2.5);
+      expect(distance).toBeLessThan(3.5);
+      expect(Math.abs(v - before[i].v)).toBeLessThan(.02);
+    });
+  }
+});
+
 test("particles part around a stationary mouse on either margin and flow back on release", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 960 });
   await page.goto("/");
@@ -260,7 +331,7 @@ test("particles part around a stationary mouse on either margin and flow back on
   }
 });
 
-test("download streams stay in the margins and stop when paused or off screen", async ({ page }) => {
+test("desktop download streams stay in the margins and stop when paused or off screen", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 960 });
   await page.goto("/#install");
   const canvas = page.locator(".install-stream canvas");

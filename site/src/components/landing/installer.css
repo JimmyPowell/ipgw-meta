@@ -1,5 +1,5 @@
 .ipgw-landing #install {
-  position: relative;
+  position: relative; isolation: isolate;
   width: 100%;
   --gutter: max(4%, 50% - 32.5rem);
   padding-inline: var(--gutter);
@@ -74,6 +74,9 @@
 
 @media (max-width: 64rem) {
   .ipgw-landing .installer {
+    & :is(.products button,.platforms,.platforms button,.install-info,.manual) {
+      text-shadow: 0 0 3px var(--paper);
+    }
     /* The CLI has six targets. All products share the same space for two rows. */
     & .platforms { min-height: 6.2rem; }
     & div.platforms {

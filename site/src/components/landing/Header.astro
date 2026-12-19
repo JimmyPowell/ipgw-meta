@@ -87,25 +87,26 @@ const menus = [
       <MotionToggle />
     </nav>
     <div class="nav-tools">
-      <button type="button" data-open-modal aria-label="搜索" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-        <Search size={18} /><span>搜索</span><kbd>Ctrl K</kbd>
-      </button>
-      <script is:inline>
-        // The header can be usable before the search island has downloaded.
+      <script is:inline data-cfasync="false">
+        // Register before the button can paint, even when Rocket Loader delays the search island.
         (() => {
-          const button = document.querySelector('[data-open-modal]');
+          const tools = document.currentScript.parentElement;
           const pending = new AbortController();
           const options = { signal: pending.signal };
-          const queue = () => button.setAttribute('aria-busy', 'true');
-          const cancel = () => button.removeAttribute('aria-busy');
-          button.addEventListener('click', queue, options);
+          const cancel = () => tools.querySelector('[data-open-modal]')?.removeAttribute('aria-busy');
+          tools.addEventListener('click', event => {
+            event.target.closest('[data-open-modal]')?.setAttribute('aria-busy', 'true');
+          }, options);
           document.addEventListener('pointerdown', cancel, options);
           document.addEventListener('keydown', event => {
             if (event.key === 'Escape' || event.key === 'Tab') cancel();
           }, options);
-          button.addEventListener('ipgw:palette-ready', () => pending.abort(), { once: true });
+          tools.addEventListener('ipgw:palette-ready', () => pending.abort(), { capture: true, once: true });
         })();
       </script>
+      <button type="button" data-open-modal aria-label="搜索" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+        <Search size={18} /><span>搜索</span><kbd>Ctrl K</kbd>
+      </button>
       <div hidden><ThemeSelect /></div>
       <button id="mode" type="button" aria-label="切换明暗主题" title="切换明暗主题"><Sun size={19}/><Moon size={19}/></button>
       <MotionToggle />

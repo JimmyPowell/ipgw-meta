@@ -1,6 +1,6 @@
 # 官网开发、演示与发布检查
 
-官网位于 `site/`，目标域名为 `https://ipgw.unbalancedcat.cn`。站点使用 Astro、Starlight、React 和 Pagefind，生成静态中文页面。面向用户的任务指南放在 [site/src/content/docs](../../site/src/content/docs/)，协议、配置和命令契约以[仓库文档](../README.md)为准。初版设计和任务分工保留在 [website-dev 首版记录](https://github.com/UnbalancedCat/ipgw-meta/blob/9bde3e7c1f5ab8e95041ba536723164c81a4fdcf/docs/operations/website.md)。
+官网位于 `site/`，目标域名为 `https://ipgw-meta.unbalancedcat.cn`。站点使用 Astro、Starlight、React 和 Pagefind，生成静态中文页面。面向用户的任务指南放在 [site/src/content/docs](../../site/src/content/docs/)，协议、配置和命令契约以[仓库文档](../README.md)为准。初版设计和任务分工保留在 [website-dev 首版记录](https://github.com/UnbalancedCat/ipgw-meta/blob/9bde3e7c1f5ab8e95041ba536723164c81a4fdcf/docs/operations/website.md)。
 
 ## 本机预览
 
@@ -32,6 +32,8 @@ SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖�
 首页在页脚上方单独展示[大号 Logo 和字标](../../site/src/components/landing/HomeEnding.astro)。[原版 IPGW 图标](https://github.com/neucn/ipgw/blob/master/.doc/logo.png)的轮廓和白色中心由 SVG 绘制，保留[原作许可](../../site/public/licenses/ipgw-logo.txt)。向下滚动时从左到右依次显示新版图标、首屏粒子配色和同一基线上的「-Meta」。字标露出 65% 时自动显出完整名称，初始宽度约为最终宽度的 88%。继续下滚到字标底边距视口下沿 80 像素时放大到全宽。向上滚动时保留已经达到的大小，直到字标有一半移出视口下沿才自动收起。可见比例在 50% 和 65% 之间时保持上次状态。关闭动效或浏览器不支持所需特性时直接显示完整的彩色标志。文档在宽屏展示两侧目录，中等宽度将章节移入阅读栏，手机将文档目录也移入阅读栏。新增文档时更新 `site/astro.config.mjs` 的 sidebar，并检查导航、旧章节地址和搜索直达。固定栏总高度由 `--ipgw-sticky-height` 控制。
 
 按 Ctrl/⌘+K 或点搜索胶囊进入[全站面板](../../site/src/components/search/Palette.tsx)。在 [catalog.ts](../../site/src/components/search/catalog.ts) 维护常用入口、意图匹配和章节推荐。Pagefind 在构建时索引正文，浏览器按需加载本站索引。输入「热力图」应优先显示指南，「打开热力图」优先打开演示。命中 FAQ 时先展开回答，再短暂标示匹配位置。查找本文从阅读栏、右栏或命令面板单独进入，保留浏览器自带的 Ctrl/⌘+F。
+
+顶栏在搜索按钮之前注册点击监听。保留这段内联脚本的 `data-cfasync="false"`，让 [Cloudflare Rocket Loader 跳过该脚本](https://developers.cloudflare.com/speed/optimization/content/rocket-loader/ignore-javascripts/)。搜索模块就绪前点击会暂存一次打开请求，按 Esc、Tab 或点别处可取消。模块发出 `ipgw:palette-ready` 后移除临时监听。上线时在首页和指南页分别用慢速网络首次访问，确认只点一次即可聚焦搜索框，取消后不会迟到弹出。除本地预览外，还要检查正式域名返回的 HTML，确认该段脚本仍可直接执行。
 
 输入 `> 安装` 可逐级选择产品、系统和架构。方向键切换选项，Enter 确认，Esc 逐级返回。命令面板与首页共用[平台、版本和安装命令](../../site/src/components/landing/installation.ts)。核对「独立 WebUI → Linux ARM64」时比对两处的命令及安装包地址。复制命令、下载安装包都需要访客主动选择，官网不会执行安装脚本。
 
@@ -65,7 +67,11 @@ SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖�
 
 终端启动时随机选取 `pixel`、`shade` 或 `ascii` 彩色标志，再执行 `ipgw-meta status`。更新 CLI 版本或标志后，从仓库根目录运行 `go run ./site/scripts/refresh-cli-banner.go`，将各终端宽度下的彩色输出同步到 `cliBanner.generated.json`。站点构建直接读取该文件，无需 Go。
 
-[首屏画布](../../site/src/components/landing/Signal.astro)通过[粒子绘制脚本](../../site/src/components/landing/signal.ts)在浏览器本地采样 `site/public/logo.png`。彩色外缘、白色中心和背景粒子在同一张画布中持续流动。指针停留时，附近的粒子会持续响应。离开首屏、隐藏标签页或打开全屏模拟器时暂停。系统开启「减少动态效果」后，粒子与下方的图标波浪静止。标题保持为可选择的 HTML 文字。[预制粒子图](../../site/src/pages/signal-poster.webp.ts)在构建时生成，和实时画布共用采样规则。浏览器优先显示静帧，后台线程准备好数据并画出首帧后，用约 600 毫秒淡入实时画布。[下载区两侧的粒子流](../../site/src/components/landing/InstallStream.astro)随留白宽度调整密度。鼠标悬停时粒子绕开指针并顺流起伏，移开后回到原有轨迹。触屏滑动不触发动效，离屏暂停。
+窗口大小改变、切回命令行或重开文档演示时，[模拟终端](../../site/src/components/simulator/XtermCli.tsx)按实际列数选择布局。标志可在名称与版本、字标、图文并排三种布局间切换，风格保持原样。跨过布局阈值时，用已提交的显示文本及标志重绘，保留输入和光标，不重发命令。清屏后旧标志不会随缩放恢复。
+
+[首屏画布](../../site/src/components/landing/Signal.astro)通过[粒子绘制脚本](../../site/src/components/landing/signal.ts)在浏览器本地采样 `site/public/logo.png`。彩色外缘、白色中心和背景粒子在同一张画布中持续流动。指针停留时，附近的粒子会持续响应。离开首屏、隐藏标签页或打开全屏模拟器时暂停。系统开启「减少动态效果」后，粒子与下方的图标波浪静止。标题保持为可选择的 HTML 文字。[预制粒子图](../../site/src/pages/signal-poster.webp.ts)在构建时生成，和实时画布共用采样规则。浏览器优先显示静帧，后台线程准备好数据并画出首帧后，用约 600 毫秒淡入实时画布。
+
+[下载区两侧的粒子流](../../site/src/components/landing/InstallStream.astro)放在安装选项与命令框背后。每侧画布至少宽 28rem，超出区域的部分裁掉。窄屏上两侧可在背景交叠，向正文方向渐淡，命令框保持实色。调整窗口大小时保留当前位置，粒子按每秒 3 至 9 个 CSS 像素横移。鼠标悬停时粒子绕开指针，移开后回到原有轨迹。触屏滑动不触发悬停，离屏暂停。
 
 [动画开关](../../site/src/components/landing/MotionToggle.astro)位于桌面顶栏主题按钮旁和手机菜单内。默认跟随系统。手动关闭后浏览器用 `ipgw-motion-off` 记住选择，刷新与跨页时仅展示预制粒子图，停止下载装饰动画并直接完成滚动对齐。重新开启会清除偏好。系统已开启减少动态效果时，开关显示系统状态。开关不改变模拟器的运行状态。
 
@@ -122,7 +128,7 @@ npm.cmd --prefix web run test:demo
 
 1. 在 Cloudflare Pages 建立独立的 Direct Upload 项目 `ipgw-meta-production`，生产分支为 `main`。GitHub Environment `cloudflare-pages-production` 仅允许 `main` 分支，设置账户变量 `CLOUDFLARE_ACCOUNT_ID` 和仅限目标账户的 Pages 编辑密钥 `CLOUDFLARE_API_TOKEN`。密钥只提供给上传步骤。
 2. 构建从 `https://ipgw-meta-production.pages.dev/download-versions.json` 恢复上次下载清单与源码标记。空项目可能返回 404 或 522，上传前必须经 Cloudflare 确认没有任何部署才能首次发布。已有部署时，核对生产部署独立地址下的清单摘要。若清单丢失、损坏或构建期间被替换，停止发布并检查部署记录。
-3. 先验收项目的 `pages.dev` 地址。核实域名无冲突，再在 Pages 绑定 `ipgw.unbalancedcat.cn`，核对该主机的 DNS 别名指向 `ipgw-meta-production.pages.dev`，等待证书生效。通过 API 绑定域名时还需单独配置 DNS。保留项目原地址供后续读取清单。
+3. 先验收项目的 `pages.dev` 地址。核实域名无冲突，再在 Pages 绑定 `ipgw-meta.unbalancedcat.cn`，核对该主机的 DNS 别名指向 `ipgw-meta-production.pages.dev`，等待证书生效。通过 API 绑定域名时还需单独配置 DNS。保留项目原地址供后续读取清单。
 4. 复查 HTTPS、首页和分享标题、静态资源、404、下载清单、安装命令、演示、搜索与深浅色。搜索 TUN、Fake-IP、Clash 或 Mihomo，回车应直达并展开代理超时排障答案。分别记录桌面浏览器、手机模拟视口与真实设备的结果。
 5. 发生异常时先保留运行日志、提交号和部署记录。已有正常生产版本时可在 Pages 回滚到该版本，并在修复主线前暂停生产工作流，避免定时任务再次上线问题版本。预览部署不能作为生产回滚目标。首次上线前保留原 DNS 记录，首次发布的构建产物在 Actions 中保留 14 天。
 
@@ -130,6 +136,17 @@ npm.cmd --prefix web run test:demo
 
 [Website preview](../../.github/workflows/preview-site.yml) 在 `website-dev` 上的官网、前端或预览工作流发生变动时运行。构建使用分支内的下载版本清单，上传时排除正式域名的 `CNAME`，为预览添加 `X-Robots-Tag: noindex, nofollow`。预览链接默认可公开访问，禁止索引不能代替访问控制。
 
-- Cloudflare Pages 使用独立的 Direct Upload 项目 `ipgw-meta-preview`，生产分支设为 `main`。此工作流只向 `website-dev` 上传预览，运行摘要提供稳定的分支链接。无需为首次预览修改正式域名或 DNS。
+- Cloudflare Pages 使用独立的 Direct Upload 项目 `ipgw-meta-preview`，生产分支设为 `main`。此工作流只向 `website-dev` 上传预览。将 `ipgw-meta-dev.unbalancedcat.cn` 绑定到该项目，用已代理的 CNAME 指向分支别名 `website-dev.ipgw-meta-preview.pages.dev`。预览站保留正式站的 canonical 和分享地址。
 - GitHub Environment `cloudflare-pages-preview` 仅允许 `website-dev` 分支部署。环境变量 `CLOUDFLARE_ACCOUNT_ID` 指定目标账户，环境密钥 `CLOUDFLARE_API_TOKEN` 仅需该账户的 Cloudflare Pages 编辑权限。只有上传步骤使用它。更新凭据后可在 Actions 重跑失败的上传任务。
 - 验收时从预览域名根路径进入，检查首页、下载、文档搜索、404 和演示。Pages 会重定向带 `.html` 的地址，须确认 `/app-demo/demo.html?view=mobile` 最终保留视图参数，并能与桌面窗口同步。预览不写入正式站的下载清单。
+
+### 旧域名兼容
+
+保留旧主机的 DNS 代理、Pages 绑定和 HTTPS 证书。`ui-v0.2.1-beta` 的桌面端和 WebUI 都内置了旧站地址。变更前先验证两个新主机的证书、站点版本和环境隔离。Cloudflare 的跳转规则只匹配下表中的旧主机，目标固定使用 HTTPS，保留路径和查询参数。
+
+| 原主机 | 目标主机 |
+| --- | --- |
+| `ipgw.unbalancedcat.cn` | `ipgw-meta.unbalancedcat.cn` |
+| `ipgw-dev.unbalancedcat.cn` | `ipgw-meta-dev.unbalancedcat.cn` |
+
+先用临时跳转检查首页、指南深链、演示参数与下载清单，确认没有循环、跨环境跳转或路径丢失后改为永久跳转。验收预览响应的 `X-Robots-Tag`，并检查正式站的 canonical、分享链接、站点地图、README 和 GitHub About。回滚时先确认旧站仍提供内容，再停用对应跳转。已缓存的永久跳转仍可能生效，需保持新域名可用。
