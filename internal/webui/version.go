@@ -11,7 +11,7 @@ const DefaultCoreVersion = "v1.9.5"
 
 // The local preview label must not turn a dev build into a trackable release.
 const DevUIVersion = "0.1.23-beta"
-const historyIntroVersion = "0.2.0-beta"
+const historyIntroVersion = "0.2.1-beta"
 
 func isHistoryIntro(version string) bool {
 	return strings.TrimPrefix(strings.TrimSpace(version), "ui-v") == historyIntroVersion

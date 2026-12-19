@@ -54,11 +54,21 @@ async function checkCover(page) {
   await expect(page.locator(".intro p")).toHaveText("一键连接东北大学校园网，断线自动重连");
   await expect(page.locator(".intro .project-note")).toHaveText("东北大学校园网非官方开源客户端");
   await expect(page.locator(".intro .project-note")).toBeInViewport({ ratio: 1 });
+  const { width, height } = page.viewportSize();
+  const copySize = width <= 715 || (width < 1024 && height <= 560) ? "14px" : "16px";
+  const sizes = await page.locator(".intro p, .intro .project-note, .intro .actions a, .intro .platform-link")
+    .evaluateAll(items => items.map(el => getComputedStyle(el).fontSize));
+  expect(sizes, `cover typography at ${width}×${height}`).toEqual([
+    width >= 1024 ? "24px" : copySize, copySize, copySize, copySize, copySize,
+  ]);
   await expect(brand).toHaveCSS("font-size", await heading.evaluate(el => getComputedStyle(el).fontSize));
   await expect(heading).toHaveCSS("opacity", "1");
   await expect(heading).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".intro .actions")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".intro .platform-link")).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".scroll-cue")).toBeInViewport({ ratio: 1 });
+  const platforms = await page.locator(".intro .platform-link").boundingBox();
+  expect(platforms.y + platforms.height).toBeLessThan((await page.locator(".scroll-cue").boundingBox()).y);
   const hero = await page.locator(".hero").boundingBox();
   expect(Math.abs(hero.y + hero.height - page.viewportSize().height)).toBeLessThan(2);
   expect((await page.locator("#demo").boundingBox()).y).toBeGreaterThanOrEqual(page.viewportSize().height - 1);
@@ -1251,6 +1261,30 @@ test("desktop, phone, tray and terminal share a synthetic session", async ({ pag
   await button(site, "密码登录").click();
   await expect(site.locator("body")).toContainText("演示不接收个人资料");
   await expect(site.locator('input[type="password"]:not([readonly])')).toHaveCount(0);
+});
+
+test("both demo calendars consume Escape before leaving the fullscreen showcase", async ({ page, site }) => {
+  for (const [name, client] of [["桌面", site], ["移动 WebUI", phone(page)]]) {
+    await button(page, name).click();
+    await button(page, "全屏体验").click();
+    await button(client, "套餐与账单").click();
+    await button(client, "结算账单").click();
+    const date = client.locator(".history-tools .date-choice");
+    await date.press("Enter");
+    const calendar = client.locator(".ip-calendar");
+    await expect(calendar.getByRole("group", { name: "快捷日期范围" }).getByRole("button"))
+      .toHaveText(["今天", "近 7 天", "近 30 天", "全部"]);
+    await expect(button(calendar, "确定")).toBeInViewport();
+    await button(calendar, "近 7 天").click();
+    await expect(button(calendar, "近 7 天")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(calendar).toHaveCount(0);
+    await expect(date).toBeFocused();
+    await expect(date).toHaveText("全部日期");
+    await expect(button(page, "退出全屏")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(button(page, "全屏体验")).toBeFocused();
+  }
 });
 
 test("opening logs in either client keeps the surrounding page in place", async ({ page, site }) => {

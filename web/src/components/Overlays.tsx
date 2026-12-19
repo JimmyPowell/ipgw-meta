@@ -1,4 +1,4 @@
-import { autoUpdate, offset, flip, shift, useFloating } from "@floating-ui/react-dom";
+import { autoUpdate, detectOverflow, offset, flip, shift, size, useFloating, type Middleware } from "@floating-ui/react-dom";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HelpCircle, Info, X } from "lucide-react";
@@ -56,6 +56,28 @@ export function Sheet({
   );
 }
 
+// Shifting on both axes lets size() use the whole visual viewport.
+const fittedPanel: Middleware[] = [
+  flip({ padding: 10, crossAxis: false }),
+  shift({ padding: 10, crossAxis: true }),
+  size({
+    padding: 10,
+    apply({ elements, availableWidth, availableHeight }) {
+      elements.floating.style.maxWidth = availableWidth + "px";
+      elements.floating.style.maxHeight = availableHeight + "px";
+    },
+  }),
+  {
+    name: "centerHeightLimitedPanel",
+    async fn(state) {
+      const { left, right, top, bottom } = await detectOverflow(state, { padding: 10 });
+      // Negative overflow is spare space. Stay anchored unless the height limit is reached.
+      if (top + bottom < -1) return {};
+      return { x: state.x + (left - right) / 2, y: state.y + (top - bottom) / 2 };
+    },
+  },
+];
+
 export function Float({
   anchor,
   close,
@@ -66,6 +88,7 @@ export function Float({
   soft,
   align = "top",
   focus = false,
+  fitViewport = false,
 }: {
   anchor: HTMLElement | SVGElement;
   close: Close;
@@ -76,11 +99,12 @@ export function Float({
   soft?: boolean;
   align?: "top" | "bottom-end";
   focus?: boolean;
+  fitViewport?: boolean;
 }) {
   const { refs, floatingStyles } = useFloating({
     placement: align,
     strategy: "fixed",
-    middleware: [offset(8), flip({ padding: 10 }), shift({ padding: 10 })],
+    middleware: [offset(8), ...(fitViewport ? fittedPanel : [flip({ padding: 10 }), shift({ padding: 10 })])],
     whileElementsMounted: autoUpdate,
     elements: { reference: anchor },
   });
@@ -113,7 +137,7 @@ export function Float({
       ref={refs.setFloating}
       style={floatingStyles}
       data-no-tab-swipe=""
-      className={"ip-float " + (soft ? "ip-tip" : "")}
+      className={"ip-float " + (soft ? "ip-tip" : fitViewport ? "ip-fitted" : "")}
       role={soft ? "tooltip" : "dialog"}
       onMouseEnter={enter}
       onMouseLeave={leave}
@@ -190,12 +214,14 @@ export function Menu({
   children,
   className = "v-btn",
   disabled = false,
+  fitViewport = false,
 }: {
   label: string;
   button: ReactNode;
   children: (close: Close) => ReactNode;
   className?: string;
   disabled?: boolean;
+  fitViewport?: boolean;
 }) {
   const [anchor, set] = useState<HTMLButtonElement | null>(null);
   const close = useCallback(() => set(null), []);
@@ -213,8 +239,8 @@ export function Menu({
         {button}
       </button>
       {anchor && (
-        <Float align="bottom-end" focus anchor={anchor} close={close}>
-          <div className="ip-menu">{children(close)}</div>
+        <Float align="bottom-end" focus fitViewport={fitViewport} anchor={anchor} close={close}>
+          {fitViewport ? children(close) : <div className="ip-menu">{children(close)}</div>}
         </Float>
       )}
     </>

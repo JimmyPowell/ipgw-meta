@@ -12,7 +12,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { Button } from "../components/ui";
+import { Button, VersionBadge } from "../components/ui";
 import { MobileTopBar } from "../components/MobileNav";
 import { type MobileTabKey as TabKey } from "../lib/mobileTabs";
 import { type AppView } from "./useApplication";
@@ -57,7 +57,6 @@ export function Navigation({
   ];
 
   const isCompactSidebar = sidebarCollapsed || narrowViewport;
-  const channel = isDev ? "DEV" : isBetaVersion ? "BETA" : "";
   const toggleSidebar = () => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
@@ -91,17 +90,7 @@ export function Navigation({
               {!isCompactSidebar && (
                 <div className="flex flex-col items-start gap-0.5 overflow-hidden whitespace-nowrap">
                   <span className="font-semibold text-[15px]/5 tracking-tight">IPGW-Meta</span>
-                  {channel && (
-                    <span
-                      className={`inline-flex items-center justify-center h-[15px] w-[54px] rounded border text-[10px] font-semibold tracking-wider ${
-                        isDev
-                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
-                          : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-400"
-                      }`}
-                    >
-                      {channel}
-                    </span>
-                  )}
+                  <VersionBadge isDev={isDev} isBetaVersion={isBetaVersion} />
                 </div>
               )}
             </div>

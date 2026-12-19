@@ -1,9 +1,11 @@
-// With a local site preview running, use: node web/demo-e2e/capture-features.mjs
+// With a local site preview running: node web/demo-e2e/capture-features.mjs [port]
 import { strict as assert } from "node:assert";
 import { writeFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
-const origin = "http://127.0.0.1:4321";
+const port = Number(process.argv[2] ?? 4321);
+assert(Number.isInteger(port) && port > 0 && port < 65536);
+const origin = "http://127.0.0.1:" + port;
 const demo = origin + "/app-demo/demo.html";
 const output = new URL("../../site/public/screenshots/", import.meta.url);
 const browser = await chromium.launch({
@@ -31,7 +33,9 @@ async function capture(feature, colorScheme) {
   page.on("pageerror", e => problems.push(e.name));
   page.on("response", r => { if (r.status() >= 400) problems.push(r.status()); });
   // Keep the synthetic data and selected day identical across all four captures.
-  await page.clock.setFixedTime(new Date("2026-12-18T20:30:00+08:00"));
+  const time = new Date("2026-12-18T20:30:00+08:00");
+  await page.clock.setFixedTime(time);
+  await page.addInitScript(value => Object.defineProperty(performance, "timeOrigin", { value }), time.getTime());
   await page.goto(demo + (tray ? "?view=tray" : ""));
   await expect(page.getByText("已在线", { exact: true }).first()).toBeVisible();
   const dark = colorScheme === "dark";

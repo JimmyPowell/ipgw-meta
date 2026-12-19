@@ -8,6 +8,22 @@ export function DisclosureChevron() {
   return <ChevronRight size={15} className="disclosure-chevron" aria-hidden />;
 }
 
+export function VersionBadge({ isDev, isBetaVersion }: { isDev: boolean; isBetaVersion: boolean }) {
+  if (!isDev && !isBetaVersion) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center justify-center h-[15px] w-[54px] rounded border text-[10px] font-semibold tracking-wider",
+        isDev
+          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
+          : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-400",
+      )}
+    >
+      {isDev ? "DEV" : "BETA"}
+    </span>
+  );
+}
+
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div

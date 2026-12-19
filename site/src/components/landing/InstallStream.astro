@@ -24,7 +24,7 @@
   const stream = document.querySelector<HTMLElement>('.install-stream')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const section = stream.parentElement!;
-  let pointer: { x: number; y: number } | undefined;
+  let pointer: { x: number; y: number; left: number; top: number } | undefined;
   const sides = Array.from(stream.querySelectorAll('canvas'), (canvas, index) => {
     const colours = (index ? warmColours : coolColours).map(ink => '#' + ink.toString(16).padStart(6, '0'));
     const ctx = canvas.getContext('2d');
@@ -105,12 +105,18 @@
   function release() { pointer = undefined; }
   section.addEventListener('pointermove', event => {
     if (!frame || event.pointerType === 'touch') return;
-    pointer = { x: event.clientX, y: event.clientY };
+    const { left, top } = stream.getBoundingClientRect();
+    pointer = { x: event.clientX, y: event.clientY, left, top };
   });
   section.addEventListener('pointerleave', release);
   section.addEventListener('pointercancel', release);
   window.addEventListener('blur', release);
-  window.addEventListener('scroll', release, { passive: true });
+  window.addEventListener('scroll', () => {
+    // Scroll anchoring can change scrollY while keeping the stream under the pointer.
+    if (!pointer) return;
+    const { left, top } = stream.getBoundingClientRect();
+    if (Math.abs(left - pointer.left) >= 1 || Math.abs(top - pointer.top) >= 1) release();
+  }, { passive: true });
   function sync() {
     cancelAnimationFrame(frame);
     frame = 0;

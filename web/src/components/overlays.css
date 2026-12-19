@@ -66,17 +66,30 @@
 .ip-menu > label:not(:has(:disabled)):hover {
   background: var(--muted);
 }
-.ip-calendar {
-  width: min(21.5rem, calc(100vw - 32px));
-  padding: 0.8rem;
+.ip-fitted {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+}
+.ip-calendar {
+  --calendar-inset: 0.625rem;
+  display: flex;
+  flex-direction: column;
+  width: calc(7 * 2rem + 2 * var(--calendar-inset));
+  max-width: 100%;
+  min-height: 0;
+}
+.ip-calendar-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.625rem var(--calendar-inset) 0.375rem;
 }
 .ip-calendar button {
   min-height: 2rem;
   border-radius: 0.45rem;
   cursor: pointer;
 }
-.ip-calendar .grid-cols-7 button { aspect-ratio: 1; width: 100%; }
+.ip-calendar .grid-cols-7 button { aspect-ratio: 1; width: 100%; min-height: 0; }
 .ip-calendar button:disabled {
   opacity: 0.35;
   cursor: default;

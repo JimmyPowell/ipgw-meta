@@ -1,5 +1,5 @@
 // Keep the web-only Docker build independent of the Astro workspace.
-export const uiVersion = "ui-v0.2.0-beta";
+export const uiVersion = "ui-v0.2.1-beta";
 export const cliVersion = "v1.9.5";
 export const bundledCoreVersion = "v1.9.5";
 export const storeKey = "ipgw-demo.snapshot.v3";

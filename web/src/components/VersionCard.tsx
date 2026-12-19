@@ -1,6 +1,9 @@
+import { useState, type MouseEvent } from "react";
 import { ArrowUpRight, Copy, Download, RefreshCw, Sparkles } from "lucide-react";
 import { Badge, Button, Card } from "../components/ui";
 import { type AppView } from "../app/useApplication";
+import { api } from "../lib/api";
+import { projectWebsite } from "../lib/update";
 
 export function VersionCard({ app }: { app: AppView }) {
   const {
@@ -19,13 +22,40 @@ export function VersionCard({ app }: { app: AppView }) {
     uiReleaseURL,
   } = app;
 
+  const [showWebsiteAddress, setShowWebsiteAddress] = useState(false);
+  function openWebsite(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 && event.button !== 1) return;
+    if (!auth.desktop_mode) {
+      // A native new-tab link cannot report whether the browser blocked it.
+      setShowWebsiteAddress(true);
+      return;
+    }
+    event.preventDefault();
+    void api.openHelp("website")
+      .then(({ opened }) => setShowWebsiteAddress(!opened))
+      .catch(() => setShowWebsiteAddress(true));
+  }
+
   return (
     <Card className="@container p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center gap-2">
-            <Download className="h-4 w-4 text-muted-foreground shrink-0" />
-            <h2 className="text-base font-semibold">版本与安全更新</h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Download className="h-4 w-4 text-muted-foreground shrink-0" />
+              版本与安全更新
+            </h2>
+            <a
+              href={projectWebsite}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={openWebsite}
+              onAuxClick={openWebsite}
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline underline-offset-4"
+            >
+              IPGW-Meta 官网
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+            </a>
           </div>
           <p className="text-note text-muted-foreground">内置协议内核随客户端一起发布。</p>
         </div>
@@ -40,6 +70,17 @@ export function VersionCard({ app }: { app: AppView }) {
           </Button>
         </div>
       </div>
+
+      {showWebsiteAddress && (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span>{auth.desktop_mode ? "无法打开浏览器，请手动访问" : "若未打开，可手动访问"}</span>
+          <span className="select-text break-all">{projectWebsite}</span>
+          <Button size="sm" variant="outline" onClick={() => void copyText(projectWebsite, "官网网址")}>
+            <Copy className="h-3.5 w-3.5" />
+            复制网址
+          </Button>
+        </div>
+      )}
 
       <div className="divide-y divide-border rounded-lg border border-border bg-muted/30 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">

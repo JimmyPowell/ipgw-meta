@@ -33,7 +33,7 @@ for (const [width, height, colorScheme] of [[1440, 900, "light"], [320, 640, "da
     for (const path of ["/", "/getting-started/cli/"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
-      await expect(site.locator("nav strong")).toHaveText(["产品", "文档", "项目"]);
+      await expect(site.locator("nav strong")).toHaveText(["产品", "文档", "项目", "相关站点"]);
       await expect(site.locator(".wordmark")).toHaveText("IPGW-Meta");
       await expect(site.locator(".signature")).toHaveCount(0);
       const signature = page.locator(".signature");
@@ -54,9 +54,29 @@ for (const [width, height, colorScheme] of [[1440, 900, "light"], [320, 640, "da
       await expect(link("MIT License")).toHaveAttribute("href", /\/blob\/main\/LICENSE$/);
       await expect(link("BHKBlog")).toHaveAttribute("href", "https://blog.unbalancedcat.cn/");
       await expect(link("PureEditor")).toHaveAttribute("href", "https://pureeditor.unbalancedcat.cn/welcome");
-      const [blog, editor] = await Promise.all([link("BHKBlog").boundingBox(), link("PureEditor").boundingBox()]);
-      expect(blog.y).toBeCloseTo(editor.y);
-      expect(blog.x + blog.width).toBeLessThan(editor.x);
+      const related = site.getByRole("navigation", { name: "相关站点" });
+      await expect(related.getByRole("link")).toHaveText(["BHKBlog", "PureEditor"]);
+      await expect(related.locator('a[target="_blank"][rel~="noopener"][rel~="noreferrer"] svg')).toHaveCount(2);
+      // Read one layout snapshot so lazy demo frames cannot shift an edge between measurements.
+      const [brand, products, docs, project, sites, blog, editor] = await site.evaluate(node =>
+        [...node.children, ...node.querySelectorAll('nav[aria-label="相关站点"] a')].map(el => el.getBoundingClientRect().toJSON()));
+      expect(blog.left).toBeCloseTo(editor.left);
+      expect(blog.bottom).toBeLessThan(editor.top);
+      expect(products.top).toBeCloseTo(docs.top);
+      expect(products.right).toBeLessThan(docs.left);
+      expect(project.top).toBeCloseTo(sites.top);
+      expect(project.right).toBeLessThan(sites.left);
+      if (width <= 940) {
+        expect(brand.bottom).toBeLessThan(products.top);
+        expect(brand.right).toBeCloseTo(docs.right);
+        expect(docs.bottom).toBeLessThan(sites.top);
+        expect(products.left).toBeCloseTo(project.left);
+        expect(docs.left).toBeCloseTo(sites.left);
+      } else {
+        expect(brand.right).toBeLessThan(products.left);
+        expect(docs.right).toBeLessThan(project.left);
+        expect(docs.top).toBeCloseTo(project.top);
+      }
       expect(await site.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
       const demo = link("交互演示");
       await demo.click();

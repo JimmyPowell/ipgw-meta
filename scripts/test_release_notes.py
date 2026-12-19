@@ -1,5 +1,6 @@
 """Validate packaged release notes without contacting GitHub or creating a tag."""
 
+import json
 import re
 import runpy
 import unittest
@@ -15,6 +16,15 @@ tag = "ui-v" + re.search(r'const historyIntroVersion = "([^"]+)"', source)[1]
 
 
 class ReleaseNotesTest(unittest.TestCase):
+    def test_packaged_ui_matches_the_demo_and_downloads(self):
+        demo = (root / "web/src/demo/releases.ts").read_text(encoding="utf-8")
+        core = re.search(r'const DefaultCoreVersion = "([^"]+)"', source)[1]
+        self.assertIn(f'export const uiVersion = "{tag}"', demo)
+        self.assertIn(f'export const bundledCoreVersion = "{core}"', demo)
+        downloads = json.loads((root / "site/src/download-versions.json").read_text(encoding="utf-8"))
+        self.assertEqual(downloads["ui"], tag)
+        self.assertEqual(downloads["docker"], tag.removeprefix("ui-v"))
+
     def test_current_ui(self):
         result = renderer["render"](tag, source, notes, template)
         before, body = result.split("<!-- changelog-start -->")
@@ -22,7 +32,10 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertFalse(before.strip())
         self.assertNotIn("__", result)
         self.assertIn(f"/blob/{tag}/", links)
-        self.assertIn("..." + tag, links)
+        changelog = (root / "site/src/content/docs/changelog.md").read_text(encoding="utf-8")
+        current, previous = re.findall(r"^### (ui-v\S+)$", changelog, re.M)[:2]
+        self.assertEqual(current, tag)
+        self.assertIn(f"/compare/{previous}...{tag}", links)
         self.assertNotIn("完整变更", body)
         self.assertLessEqual(len(body), 2000)
         items = re.findall(r"^- \*\*\S+\*\* (.+)$", notes, re.M)

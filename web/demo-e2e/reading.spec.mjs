@@ -200,6 +200,8 @@ test("both changelog timelines preserve their section links and release history"
   await page.goto("/changelog/");
   const content = page.locator(body);
   await expect(content.locator("h2")).toHaveText(["桌面客户端与 WebUI", "命令行 CLI 与 Go SDK"]);
+  await expect(content.locator("h3").first()).toHaveText("ui-v0.2.1-beta");
+  await expect(content.locator("#ui-v021-beta")).toHaveText("ui-v0.2.1-beta");
   await expect(content.locator("#ui-v020-beta")).toHaveText("ui-v0.2.0-beta");
   await expect(content.locator("#v195")).toHaveText("v1.9.5");
   await content.getByRole("link", { name: "命令行和 Go SDK" }).click();

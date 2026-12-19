@@ -40,6 +40,8 @@ CLI 的 `ipgw-meta account` 也会显示套餐已用时长。三个历史查询�
 
 ![上网明细中的全年流量热力图，按日期显示用量](/screenshots/heatmap.png)
 
+在明细、结算账单或缴费记录中点「全部日期」，可选「今天」「近 7 天」「近 30 天」「全部」，也可翻月选择起止日期。点「确定」应用筛选，点「取消」或按 Esc 保留原范围。窗口很矮时，在日历内滚动即可查看其余日期，底部操作按钮会留在原位。
+
 <a href="/#demo" data-demo-scene="heatmap">体验流量热力图</a>
 
 默认的「综合」视图每天优先取官方统计。缺少日值时依次采用明细小计、套餐快照估算或网关快照估算，同一天只取一项。需要对账时可切换到「官方统计」查看覆盖范围。
@@ -68,4 +70,4 @@ CLI 的 `ipgw-meta account` 也会显示套餐已用时长。三个历史查询�
 已保存的历史位于运行客户端或 WebUI 服务的设备上，数据库未加密，实例管理员可读取。关闭自动同步会保留记录，缩短保存期限或关闭某一保存类别会删除相应记录。确认前可在「管理数据」导出 ZIP 备份。
 :::
 
-导出 CSV 时可隐藏 IP 和编号，金额、流量和时间仍属于私人信息。请妥善保管导出的 CSV 和 ZIP。更多细节见[账单与历史使用说明](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.0-beta/docs/reference/webui.md#套餐与账单)。
+导出 CSV 时可隐藏 IP 和编号，金额、流量和时间仍属于私人信息。请妥善保管导出的 CSV 和 ZIP。更多细节见[账单与历史使用说明](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.1-beta/docs/reference/webui.md#套餐与账单)。

@@ -5,6 +5,7 @@ import type {
 } from "../lib/api";
 import { uiVersion as version, bundledCoreVersion as core_version, storeKey } from "./releases";
 import { ruleNeedsGrant } from "../lib/keepalive";
+import { projectWebsite } from "../lib/update";
 import { archiveHistory, demoUsage, historyRoute } from "./history";
 import type { DemoCliContext } from "./cli";
 import { InvalidInput } from "./errors";
@@ -413,7 +414,10 @@ function route(s: State, method: string, path: string, query: URLSearchParams, b
     }
     case "GET /update/changelog": return {
       current_version: version, last_seen_version: version, should_show_whats_new: false,
-      releases: [{ tag_name: "ui-v0.1.16-beta", body: "移动端支持左右滑动切换同组页面。" }],
+      releases: [
+        { tag_name: "ui-v0.2.0-beta", body: "新增全年流量热力图、结算趋势和月度缴费统计，可按账号管理账单历史。" },
+        { tag_name: "ui-v0.1.16-beta", body: "移动端支持左右滑动切换同组页面。" },
+      ],
     };
     case "POST /update/changelog/seen": return { last_seen_version: version };
     case "GET /update/status": return { state: "idle", progress_percent: 0 };
@@ -684,7 +688,9 @@ export function installMockBackend() {
     if (url.protocol === "blob:" || url.hostname === "github.com") return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (url.pathname === "/api/v1/logs/download") {
+    if (url.href === projectWebsite) {
+      window.dispatchEvent(new CustomEvent("ipgw-demo:notice", { detail: "已在官网" }));
+    } else if (url.pathname === "/api/v1/logs/download") {
       const logs = read().logs.map(l => [l.timestamp, l.level, l.source, l.message].join(" "));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([logs.join("\n")], { type: "text/plain" }));

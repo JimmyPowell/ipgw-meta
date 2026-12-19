@@ -49,7 +49,7 @@ test("processed rows, saved rows and filtered totals stay distinct on repeated s
     await expect(tools).toContainText("当前显示 3 条");
   }
   await tools.locator(".date-choice").click();
-  await app.button("本月").click();
+  await app.button("近 30 天").click();
   await app.button("确定").click();
   await expect(tools).toContainText("当前显示 1 条");
   await app.button("显示范围").click();

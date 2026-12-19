@@ -704,7 +704,7 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
-  openHelp: (target: "ipgw_key" | "cas_reset") =>
+  openHelp: (target: "ipgw_key" | "cas_reset" | "website") =>
     request<{ opened: boolean }>("/api/v1/desktop/open-help", {method:"POST", body:JSON.stringify({target})}),
   openDesktopPath: (target: "config_dir" | "config_file" | "state_file" | "log_dir") =>
     request<{ opened: string }>("/api/v1/desktop/open-path", {

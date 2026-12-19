@@ -92,7 +92,7 @@ export const test = base.extend({
       const op = pathname.slice(8);
       operations.push(op);
       const { mode, desktop, accounts, authenticated } = options;
-      const version = mode === "dev" ? "dev" : "ui-v0.2.0-beta";
+      const version = mode === "dev" ? "dev" : "ui-v0.2.1-beta";
       const profiles = accounts.map((user, i) => ({
         name: "campus-" + user,
         username: user,
@@ -154,6 +154,7 @@ export const test = base.extend({
         "update/preview": { show: mode === "dev" },
         "update/changelog": {
           current_version: version,
+          last_seen_version: mode === "upgrade" ? "ui-v0.2.0-beta" : version,
           mode,
           releases: [],
           billing_intro: mode === "fresh",

@@ -17,11 +17,26 @@ func TestHelpDestinations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, url := range map[string]string{"ipgw_key": "https://ipgw.neu.edu.cn/ipgw-key/", "cas_reset": "https://pass.neu.edu.cn/tpass/pwd", "other": ""} {
+	for name, url := range map[string]string{
+		"ipgw_key":  "https://ipgw.neu.edu.cn/ipgw-key/",
+		"cas_reset": "https://pass.neu.edu.cn/tpass/pwd",
+		"website":   "https://ipgw.unbalancedcat.cn/",
+	} {
 		opened = ""
 		w := trendRequest(s, "POST", "/api/v1/desktop/open-help", map[string]string{"target": name})
-		if opened != url || (w.Code == 200) != (url != "") {
+		if opened != url || w.Code != 200 {
 			t.Fatal(name, w.Code)
+		}
+	}
+	for _, req := range []map[string]string{
+		{"target": "other"},
+		{"target": "https://ipgw.unbalancedcat.cn/"},
+		{"target": "website", "url": "https://example.invalid/"},
+	} {
+		opened = ""
+		w := trendRequest(s, "POST", "/api/v1/desktop/open-help", req)
+		if w.Code != 400 || opened != "" {
+			t.Fatal("unexpected help destination", w.Code)
 		}
 	}
 }

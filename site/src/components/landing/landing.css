@@ -45,6 +45,7 @@ main:has(.ipgw-landing) > .content-panel:has(#_top),
   }
   & .intro {
     --headline-size: min(5.65vw, 10svh, 7rem);
+    font-size: 1rem; line-height: 1.4;
     position: relative; z-index: 1; width: fit-content; max-width: 45vw; margin-left: calc(50% + min(4vw, 4rem));
     display: flex; flex-direction: column; align-items: flex-start;
   }
@@ -56,17 +57,18 @@ main:has(.ipgw-landing) > .content-panel:has(#_top),
     font-size: var(--headline-size); font-weight: 500; line-height: 1.14;
     white-space: nowrap; letter-spacing: .012em; margin-left: -.04em;
   }
-  & .intro p { font-size: clamp(1rem,1.4vw,1.5rem); margin-top: 1.2rem; color: var(--copy); }
-  & .project-note { margin-top: .32rem; font-size: clamp(.75rem,1vw,1rem); line-height: 1.45; color: var(--copy); }
+  & .intro p { margin-top: 1.2rem; color: var(--copy); }
+  & .project-note { margin-top: .32rem; font-size: inherit; color: var(--copy); }
   & :is(.release,.actions,.platform-link,.primary,.secondary) {
     display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
   }
   & .actions { margin-top: clamp(1.5rem, 4svh, 3rem); gap: .75rem; flex-wrap: wrap; }
-  & .actions a { font-size: 1rem; border-radius: 99px; padding: .72rem 1.45rem; min-height: 3.15rem; }
+  & .actions a { border-radius: 99px; padding: .72rem 1.45rem; min-height: 3.15rem; }
   & .actions .secondary { background: var(--soft); font-weight: 500; }
   & .secondary:hover, & .scroll-cue:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
   & .platform-link { margin-top: 1.12rem; }
-  & .release, & .platform-link { color: var(--copy); font-size: .9rem; gap: .2rem; }
+  & .release { font-size: .9rem; }
+  & .release, & .platform-link { color: var(--copy); gap: .2rem; }
   & :is(.release,.platform-link):hover { color: var(--accent); }
   & .scroll-cue {
     position: absolute; z-index: 1; bottom: clamp(1rem, 4svh, 3rem); left: 50%; transform: translateX(-50%);
@@ -176,7 +178,11 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
     .simulator[data-expanded="false"] .demo-window {
       view-timeline-name: --demo-entry;
       & > div {
-        animation: demo-arrive auto ease-out backwards;
+        /* Keep view() out of the minified animation shorthand for Chromium. */
+        animation-name: demo-arrive;
+        animation-duration: auto;
+        animation-timing-function: ease-out;
+        animation-fill-mode: backwards;
         animation-timeline: view();
         animation-range: entry 0% entry 65%;
       }
@@ -189,7 +195,13 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
   }
 }
 @media (max-width: 1330px) {
-  .ipgw-landing .actions a { padding-inline: 1.08rem; font-size: .94rem; }
+  .ipgw-landing .actions a { padding-inline: 1.08rem; }
+}
+@media (min-width: 1024px) {
+  .ipgw-landing .intro p { font-size: 1.5rem; }
+}
+@media (max-width: 715px), (max-width: 1023px) and (max-height: 560px) {
+  .ipgw-landing .intro { font-size: .875rem; }
 }
 @media (min-width: 1440px) {
   /* Keep the terminal's controls and scrollbar clear of the foreground GUI. */
@@ -271,10 +283,10 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
 
 @media (max-width: 715px) {
   .ipgw-landing {
-    & .intro p { font-size: clamp(.8rem,3.7vw,1rem); margin-top: .8rem; }
-    & .platform-link { font-size: .8rem; margin-top: .9rem; }
+    & .intro p { margin-top: .8rem; }
+    & .platform-link { margin-top: .9rem; }
     & .actions { gap: .45rem; margin-top: 1.1rem; }
-    & .actions a { min-height: 2.7rem; font-size: .89rem; padding: .64rem .92rem; }
+    & .actions a { min-height: 2.7rem; padding: .64rem .92rem; }
     & .scroll-cue { bottom: 1rem; }
     & .demo-heading { margin-bottom: 1rem; }
     & .demo-heading h2 { font-size: 1.52rem; }
@@ -295,7 +307,7 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
 }
 @media (max-height: 840px) and (max-aspect-ratio: 11/10), (max-width: 920px) and (561px <= height <= 840px) {
   .ipgw-landing {
-    & .hero { padding-block: 44svh 4.5rem; }
+    & .hero { padding-block: 43svh 4.5rem; }
     & :is(.signal-logo, .signal-poster) { top: 27%; --size: min(86vw, 35svh); }
     & .intro p, & .platform-link, & .actions { margin-top: min(.6rem, 1.15svh); }
     & .scroll-cue { bottom: .8rem; }
@@ -306,10 +318,10 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
     & .hero { padding-block: calc(var(--sl-nav-height) + .75rem) 2.75rem; }
     & :is(.signal-logo, .signal-poster) { top: 50%; left: 28%; --size: min(41vw, 64svh); }
     & .intro { max-width: 51vw; margin-left: 47%; }
-    & .intro p { font-size: clamp(.75rem, 2.05vw, 1rem); margin-top: .6rem; }
+    & .intro p { margin-top: .6rem; }
     & .actions { margin-top: .88rem; }
-    & .actions a { padding: .5rem .85rem; font-size: .85rem; min-height: 2.4rem; }
-    & .platform-link { margin-top: .65rem; font-size: .8rem; }
+    & .actions a { padding: .5rem .85rem; min-height: 2.4rem; }
+    & .platform-link { margin-top: .65rem; }
     & .scroll-cue { width: 2rem; height: 2rem; bottom: .6rem; }
   }
 }

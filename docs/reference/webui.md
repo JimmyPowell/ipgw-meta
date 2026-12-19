@@ -15,33 +15,35 @@ revision: 2026-12-18
 
 ## 界面一览
 
-以下为 `ui-v0.2.0-beta` 的界面示例。账号、地址、账单和活动记录均为虚构数据。图中的保存和同步均为示例账号主动开启。
+以下为 `ui-v0.2.1-beta` 的界面示例。账号、地址、账单和活动记录均为虚构数据。图中的保存和同步均为示例账号主动开启。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/overview-dark.png">
-  <img src="../assets/screenshots/overview.png" width="100%" alt="桌面端在线首页，展示流量、余额、自动重连规则和近期活动">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/ui-v0.2.1-beta/overview-dark.png">
+  <img src="../assets/screenshots/ui-v0.2.1-beta/overview.png" width="100%" alt="桌面端在线首页，展示流量、余额、自动重连规则和近期活动">
 </picture>
 
 | 网络网卡 | 自动重连 |
 |---|---|
-| ![分别检查各网卡出口](../assets/screenshots/network.png) | ![在线、已暂停和已关闭的规则](../assets/screenshots/reconnect.png) |
+| ![分别检查各网卡出口](../assets/screenshots/ui-v0.2.1-beta/network.png) | ![在线、已暂停和已关闭的规则](../assets/screenshots/ui-v0.2.1-beta/reconnect.png) |
 | **全年用量** | **结算趋势** |
-| ![上网明细的日历热力图](../assets/screenshots/heatmap.png) | ![各笔结算账单的流量](../assets/screenshots/bills.png) |
+| ![上网明细的日历热力图](../assets/screenshots/ui-v0.2.1-beta/heatmap.png) | ![各笔结算账单的流量](../assets/screenshots/ui-v0.2.1-beta/bills.png) |
 | **通用偏好** | **账单与历史** |
-| ![窗口、启动和外观设置](../assets/screenshots/settings.png) | ![按账号选择持久保存类别、期限和同步来源](../assets/screenshots/history-settings.png) |
+| ![窗口、启动和外观设置](../assets/screenshots/ui-v0.2.1-beta/settings.png) | ![按账号选择持久保存类别、期限和同步来源](../assets/screenshots/ui-v0.2.1-beta/history-settings.png) |
 | **运行日志** | **系统托盘** |
-| ![按级别和来源筛选日志](../assets/screenshots/logs.png) | <img src="../assets/screenshots/tray.png" width="260" alt="托盘快捷面板"> |
+| ![按级别和来源筛选日志](../assets/screenshots/ui-v0.2.1-beta/logs.png) | <img src="../assets/screenshots/ui-v0.2.1-beta/tray.png" width="260" alt="托盘快捷面板"> |
 
 | 手机端首页 | 手机端账单 | 手机端关于页 |
 |---|---|---|
-| ![手机端登录与重连](../assets/screenshots/mobile-overview.png) | ![窄屏查看结算趋势与明细](../assets/screenshots/mobile-billing.png) | ![界面和协议内核版本](../assets/screenshots/mobile-about.png) |
+| ![手机端登录与重连](../assets/screenshots/ui-v0.2.1-beta/mobile-overview.png) | ![结算账单中的日期范围筛选](../assets/screenshots/ui-v0.2.1-beta/mobile-billing.png) | ![官网入口、界面和协议内核版本](../assets/screenshots/ui-v0.2.1-beta/mobile-about.png) |
 
 窄屏布局仅在非桌面模式、浏览器视口小于 640 px 时启用。桌面客户端始终保留侧边栏布局。
 
 <details>
 <summary>维护者复拍说明</summary>
 
-在 `web` 中构建生产前端，参照 [Playwright 离线测试夹具](../../web/e2e/fixture.mjs) 拦截 API、事件流和外部请求。使用独立浏览器上下文，固定中文、上海时区、示例时间和同一套合成数据。模拟公开版的界面和内核版本，关闭启动演示、提示和版本弹窗。禁止连接真实账号。
+用[离线演示](../operations/website.md)的虚构账号复拍，禁止连接真实账号。先核对演示和下载清单的 UI 版本，再从仓库根目录执行 `npm --prefix site run build`，用 `npm --prefix site run preview -- --host 127.0.0.1 --port 4392` 启动预览。另开终端执行 `node web/demo-e2e/capture-documents.mjs 4392 --repository`，端口按预览实际输出调整。
+
+脚本会更新官网文档的深浅色图，并在 `docs/assets/screenshots/<UI 标签>/` 生成仓库画廊。检查新图和版本后更新 README 与本页的相对路径，保留旧版归档。重新构建官网，核对正文、放大图和深浅色切换。
 
 Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，像素比均为 2。首页各拍一张浅色和深色，其余用浅色。热力图要显示完整 12 个月。等待字体、图表和筛选栏稳定，确认没有个人路径或认证信息，再导出 PNG。
 
@@ -49,9 +51,11 @@ Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，�
 
 ## 一键安装（GUI / WebUI）
 
-桌面端与 WebUI 共用 `ui-v*` 版本线。请从 [GitHub Releases](https://github.com/UnbalancedCat/ipgw-meta/releases) 选择所需版本。`ui-v0.2.0-beta` 内置 `v1.9.5` 内核，升级前请查看[选包、校验和兼容性提醒](../operations/ui-install.md)。
+桌面端与 WebUI 共用 `ui-v*` 版本线。请从 [GitHub Releases](https://github.com/UnbalancedCat/ipgw-meta/releases) 选择所需版本。`ui-v0.2.1-beta` 内置 `v1.9.5` 内核，升级前请查看[选包、校验和兼容性提醒](../operations/ui-install.md)。
 
-设置页只检查 `ui-v*` 客户端更新。内核版本来自当前构建。自行构建时显示「源码构建」，有 Git 构建信息时附前 12 位提交号。
+从桌面或宽屏 WebUI 的「设置与安全」进入「版本与安全更新」，手机端从「系统 → 关于」进入。点击「[IPGW-Meta 官网 ↗](https://ipgw.unbalancedcat.cn/)」可查看文档和下载。桌面用系统浏览器打开，WebUI 用新标签页打开。没有跳转时可复制网址。官网在线演示只提示「已在官网」。
+
+客户端只检查 `ui-v*` 更新。内核版本来自当前构建。自行构建时显示「源码构建」，有 Git 构建信息时附前 12 位提交号。开发版在侧栏和手机关于页优先标为 DEV，测试版标为 BETA。
 
 - **Windows (PowerShell)**：
   ```powershell
@@ -115,7 +119,7 @@ docker compose up -d
 ```
 
 **镜像标签与升级**：
-- 预发布阶段默认使用浮动标签 `beta`（自动指向最新 `ui-v*` 预发布版本；发布正式版时不会更新 `beta`）；正式版发布后可切换为 `latest` / `X.Y`，或锁定镜像仓库中已有的具体版本（如 `0.2.0-beta`）。
+- 预发布阶段默认使用浮动标签 `beta`（自动指向最新 `ui-v*` 预发布版本；发布正式版时不会更新 `beta`）；正式版发布后可切换为 `latest` / `X.Y`，或锁定镜像仓库中已有的具体版本（如 `0.2.1-beta`）。
 - Docker 不会自动替换本地缓存的浮动标签，升级时执行：
   ```bash
   docker compose pull && docker compose up -d
@@ -270,7 +274,8 @@ Windows 桌面静默读取最多等待 5 秒。只有钥匙串暂时不可用时
 - 同步范围选「全部类别」或「上网明细与每日流量」时，在同一个自助服务会话中先查一次每日流量，再读取分页明细。也可只选「每日流量」。按天接口没有翻页，完整拉取也只获取官网当前提供的日期。日统计格式变化时保留旧日值，继续读取其他明细并提示部分完成。认证失效或服务端限流时停止本次任务。
 - 同步时点浮动进度可查看类别、页码、已处理条数或取消任务。一个账号的单次任务共用一次自助服务认证。取消不注销网关，前面已合并的页保留。「本次处理」是这个任务处理的各类分页记录与每日流量条数之和，可能含此前已保存或超出保留期的记录，不计套餐快照。重复刷新不会把处理量当作净新增量。多个任务并行时浮动条汇总运行中的任务，展开可按账号查看。
 - 「当前显示」是当前类别匹配日期和搜索条件的本地记录总数，跨越所有分页。点条数旁的说明查看筛选和保存范围。「全部日期」只清除日期限制。例如在 12 月保存最近 3 个自然月，处理 29 条结算账单时可能只保留 10 至 12 月各一条。需要更早记录时先延长保存期限，再拉取全部历史。永久保存仍受官网可查询范围限制，未开启保存的类别仅留在当前窗口。
-- 明细可按时间、数值排序，按日期、IP 或编号筛选，每页 10、20、50、100 条。日期范围支持快捷区间和日历点选。搜索框内的 × 只清搜索，重置图标清空全部筛选。CSV 导出当前筛选范围，可选择隐藏 IP 和编号。金额、时间和使用量仍属私人信息。
+- 点「全部日期」或当前日期范围，选择「今天」「近 7 天」「近 30 天」「全部」，也可翻月点选起止日期。点「确定」应用，点「取消」或按 Esc 保留原范围。小窗口下日历会自动调整位置。高度不足时可滚动日历，底部按钮保持可见。
+- 明细可按时间、数值排序，按日期、IP 或编号筛选，每页 10、20、50、100 条。搜索框内的 × 只清搜索，重置图标清空全部筛选。CSV 导出当前筛选范围，可选择隐藏 IP 和编号。金额、时间和使用量仍属私人信息。
 
 同一账号在当前窗口内分别记住三页的折叠、年份、数据来源、图形、筛选、分页和横向位置。切回时先展示缓存，加载或失败都在同一图表位置处理。说明图标支持悬停和键盘聚焦，单击或点按可固定，再次点击、点外部或 Esc 关闭。可从时钟图标查看最近同步和重试。
 
@@ -365,7 +370,7 @@ Windows 桌面静默读取最多等待 5 秒。只有钥匙串暂时不可用时
 
 受限文件位于运行端配置目录的 `secrets` 下，内容未加密。每次输入只保存账号和偏好。输入新凭据时默认统一身份认证密码，已有引用默认使用时确认，编辑时可以保留当前引用。网关专用的 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 无法查询账单或设备，可改用扫码或本次输入[统一身份认证密码](https://pass.neu.edu.cn/tpass/pwd)。服务管理页只接收部署者提供的 WebUI 管理令牌。
 
-- 桌面用已鉴权的 `POST /api/v1/desktop/open-help` 打开系统浏览器。`target` 仅支持 `cas_reset` 和 `ipgw_key`，不接受自定义地址。独立 WebUI 在访问者浏览器中打开新标签页。
+- 桌面用已鉴权的 `POST /api/v1/desktop/open-help` 打开系统浏览器。`target` 仅支持 `cas_reset`、`ipgw_key` 和 `website`。其中 `website` 固定打开 [IPGW-Meta 官网](https://ipgw.unbalancedcat.cn/)，接口不接受自定义地址。独立 WebUI 在访问者浏览器中打开新标签页。
 - 新增时传 `create_only=true` 和可选 `default_if_first=true`，仅在原配置为空时自动设为默认。添加同步配置不设置默认。删除默认项时可向 `DELETE /api/v1/profiles/{name}` 传 `successor`，省略则清空。删除与接替在同一次配置提交中完成。
 - 更换凭据创建新的独立条目。旧文件由用户手动清理，旧钥匙串项在同一配置文件中仍有引用时保留，其他配置文件无法判断。`cleanup_warning` 表示需要核对旧项。发生 `purpose_save_failed` 或 `commit_uncertain` 时先重新读取配置，再决定是否需要重试。用途声明与授权仍按 [ADR-0036](../architecture/decisions/ADR-0036-ui-background-authorization.md) 分开处理。
 - 正式安装首次进入首页时静默建立版本基线，首次进入「套餐与账单」可关闭引导卡片。有旧版本记录的升级用户看到「本次更新」，只有账号或历史的用户看到「本版新内容」。已配置保存或同步时隐藏设置推荐。

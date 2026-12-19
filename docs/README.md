@@ -1,6 +1,6 @@
 # IPGW-Meta 文档中心
 
-第一次使用可从[项目首页](../README.md)选择版本。桌面和 WebUI 使用 `ui-v*` 标签，CLI 和 Go SDK 使用 `v*` 标签。具体版本及下载文件请查看[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)。
+第一次使用可从[项目首页](../README.md)选择版本，也可在[官网](https://ipgw.unbalancedcat.cn/)体验使用虚构数据的桌面端、移动 WebUI 和命令行。桌面和 WebUI 使用 `ui-v*` 标签，CLI 和 Go SDK 使用 `v*` 标签。具体版本及下载文件请查看[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)。
 
 ## 安装与升级
 
@@ -39,4 +39,5 @@
 - [v1.9 CLI 换机验收清单](operations/v1.9-cli-verification.md)
 - Windows 实机报告 · [第一阶段 `9b655645`](operations/2026-12-17-windows-acceptance.md) · [第二阶段 `56ede555`](operations/2026-12-17-windows-phase2-acceptance.md) · [本机最终验收 `f00a82ff` 与 W06 方案](operations/2026-12-17-windows-final-acceptance.md)
 - [BL-022 跨权限锁复用补测与发布建议（2026-12-18）](operations/2026-12-18-windows-bl022-acceptance.md)
+- [BL-054 日期选择器紧凑布局与智能定位（Windows 本机验收通过，2026-12-19）](operations/2026-12-18-bl054-date-picker.md)
 - [校园网现网验收清单（`v1.3.0` 历史清单）](operations/daytime-verification-checklist.md)

@@ -4,7 +4,7 @@
 
 ## 本机预览
 
-在仓库根目录使用与工作流一致的 Node.js 24。首次使用或锁文件变化后安装两套依赖。
+在仓库根目录使用与工作流一致的 Node.js 24。官网使用 Astro 7，要求 Node.js 22.23.4 或更高版本。首次使用或锁文件变化后安装两套依赖。
 
 ```sh
 npm --prefix web ci
@@ -19,9 +19,17 @@ npm --prefix site run preview -- --host 127.0.0.1
 
 日常调整首页和文档可用 `npm --prefix site run dev`。首次启动前以及每次修改 `web/` 后运行 `npm --prefix site run build:demo`。站内搜索需要完整构建后预览。
 
+### 官网依赖维护
+
+官网构建时由 Sharp 读取仓库内的图片。新增图片需先审查来源，生产和预览均只上传静态产物。桌面端、独立 WebUI 和 Docker 使用单独的 `web/` 锁文件。
+
+SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖配置](../../site/package.json)仅在该 SVGO 子树中临时指定 css-what 8.1.0。每次构建前，[SVG 兼容性测试](../../site/scripts/svg-compat.test.mjs)都会检查选择器能否把样式应用到正确的图形。上游支持修复版后，移除覆盖并重新生成锁文件，用 `npm --prefix site ls css-what --all` 核对两条路径，再执行官网构建与浏览器回归。
+
 ## 全站导航、搜索与阅读
 
-[页面布局](../../site/src/components/Frame.astro)直接使用 Starlight 的文档目录和章节数据。首页与文档共用[顶栏](../../site/src/components/landing/Header.astro)和[页脚](../../site/src/components/SiteFooter.astro)。页脚在整组阅读栏和上下篇链接之后，品牌区链接到 BHKBlog 和 PureEditor。首页在页脚上方单独展示[大号 Logo 和字标](../../site/src/components/landing/HomeEnding.astro)。[原版 IPGW 图标](https://github.com/neucn/ipgw/blob/master/.doc/logo.png)的轮廓和白色中心由 SVG 绘制，保留[原作许可](../../site/public/licenses/ipgw-logo.txt)。向下滚动时从左到右依次显示新版图标、首屏粒子配色和同一基线上的「-Meta」。字标露出 65% 时自动显出完整名称，初始宽度约为最终宽度的 88%。继续下滚到字标底边距视口下沿 80 像素时放大到全宽。向上滚动时保留已经达到的大小，直到字标有一半移出视口下沿才自动收起。可见比例在 50% 和 65% 之间时保持上次状态。关闭动效或浏览器不支持所需特性时直接显示完整的彩色标志。文档在宽屏展示两侧目录，中等宽度将章节移入阅读栏，手机将文档目录也移入阅读栏。新增文档时更新 `site/astro.config.mjs` 的 sidebar，并检查导航、旧章节地址和搜索直达。固定栏总高度由 `--ipgw-sticky-height` 控制。
+[页面布局](../../site/src/components/Frame.astro)直接使用 Starlight 的文档目录和章节数据。首页与文档共用[顶栏](../../site/src/components/landing/Header.astro)和[页脚](../../site/src/components/SiteFooter.astro)。页脚位于阅读栏和上下篇链接之后。宽屏在品牌区右侧按「产品、文档、项目、相关站点」排列四组导航。「相关站点」内的 BHKBlog 和 PureEditor 纵向排列，带外链箭头，在新标签页打开。宽度不超过 940px 时，品牌区独占一行，下方四组导航分两行两列。
+
+首页在页脚上方单独展示[大号 Logo 和字标](../../site/src/components/landing/HomeEnding.astro)。[原版 IPGW 图标](https://github.com/neucn/ipgw/blob/master/.doc/logo.png)的轮廓和白色中心由 SVG 绘制，保留[原作许可](../../site/public/licenses/ipgw-logo.txt)。向下滚动时从左到右依次显示新版图标、首屏粒子配色和同一基线上的「-Meta」。字标露出 65% 时自动显出完整名称，初始宽度约为最终宽度的 88%。继续下滚到字标底边距视口下沿 80 像素时放大到全宽。向上滚动时保留已经达到的大小，直到字标有一半移出视口下沿才自动收起。可见比例在 50% 和 65% 之间时保持上次状态。关闭动效或浏览器不支持所需特性时直接显示完整的彩色标志。文档在宽屏展示两侧目录，中等宽度将章节移入阅读栏，手机将文档目录也移入阅读栏。新增文档时更新 `site/astro.config.mjs` 的 sidebar，并检查导航、旧章节地址和搜索直达。固定栏总高度由 `--ipgw-sticky-height` 控制。
 
 按 Ctrl/⌘+K 或点搜索胶囊进入[全站面板](../../site/src/components/search/Palette.tsx)。在 [catalog.ts](../../site/src/components/search/catalog.ts) 维护常用入口、意图匹配和章节推荐。Pagefind 在构建时索引正文，浏览器按需加载本站索引。输入「热力图」应优先显示指南，「打开热力图」优先打开演示。命中 FAQ 时先展开回答，再短暂标示匹配位置。查找本文从阅读栏、右栏或命令面板单独进入，保留浏览器自带的 Ctrl/⌘+F。
 
@@ -30,6 +38,8 @@ npm --prefix site run preview -- --host 127.0.0.1
 [文章增强](../../site/src/components/reading/Article.astro)负责独立查找、截图放大、常见问题和更新日志。对照折叠问题的旧链接、长代码复制、窄屏横向滚动和浏览器后退来验收。测试时分别启用正常动效和减少动态效果，检查正文切换时顶栏与目录位置，以及首页功能区首次进入和再次返回时的表现。
 
 [文档截图脚本](../../web/demo-e2e/capture-documents.mjs)从本地构建的离线演示采集九组双倍分辨率截图。预览启动后，在仓库根目录运行 `node web/demo-e2e/capture-documents.mjs 4392`，端口按预览地址调整。脚本固定虚构会话的时间和历史日期，在同一场景切换主题，校验后写入 `site/public/screenshots/`。重新构建后核对正文与放大图是否随站点主题切换，确认快控面板大小、原图缩放与阅读位置稳定。
+
+同步仓库画廊时加上 `--repository`，另采手机首页、展开日期选择器的结算账单和关于页。将 13 张图写入按 UI 标签区分的目录后，核对[本地说明](../reference/webui.md#界面一览)和根 README 中的图片引用与版本。首页功能图用 `node web/demo-e2e/capture-features.mjs 4392` 单独采集。
 
 ## 从文档体验客户端
 
@@ -61,7 +71,7 @@ npm --prefix site run preview -- --host 127.0.0.1
 
 画布按浏览器报告的设备像素比绘制，总像素预算为 3840 × 2160。超过预算时等比缩小绘制尺寸。检查清晰度时，在 100% 缩放下对照半屏和 2560 × 1440 全屏，确认画布内部分辨率与实际显示像素一致。高分屏还需检查 CSS 尺寸与设备像素比的乘积。
 
-品牌名和主标题共用同一字号。单列时，图标、品牌名、标题、说明和操作区均沿首屏中线对齐。首屏底部只有粒子逐渐淡出，向下箭头和第二屏的「在线体验」保持清晰。
+品牌名和主标题共用同一字号。默认字号下，宽度达到 1024px 时，首屏副标题为 24px，非官方说明、两个操作按钮和「所有平台与安装方式」统一为 16px。中等宽度下这几处文字均为 16px。手机竖屏（宽度不超过 715px）和横屏（宽度小于 1024px 且高度不超过 560px）统一为 14px。单列时，图标、品牌名、标题、说明和操作区均沿首屏中线对齐。首屏底部只有粒子逐渐淡出，向下箭头和第二屏的「在线体验」保持清晰。
 
 首页默认隐藏[动效对比面板](../../site/src/components/landing/MotionPreview.astro)。在首页的浏览器开发者工具控制台使用 [`ipgwMotion`](../../site/src/components/landing/motionSettings.ts)。面板关闭时也能查询或调整参数。
 

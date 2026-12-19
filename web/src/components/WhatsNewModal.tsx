@@ -77,7 +77,6 @@ export function BillingIntro({ close, settings }: { close?: () => void; settings
         <h4 className="flex items-center gap-2 text-sm font-semibold">
           <Database size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
           {title}
-          {!close && <Badge tone="success" className="text-emerald-800 dark:text-emerald-300">新功能</Badge>}
         </h4>
         <p className="mt-1 text-note text-foreground/80">保存历史，按需自动同步账单和流量。</p>
       </div>

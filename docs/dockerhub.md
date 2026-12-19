@@ -7,7 +7,8 @@
   - Docker Hub：`unbalancedcat/ipgw-meta`
   - GHCR：`ghcr.io/unbalancedcat/ipgw-meta/ipgw-web`
 - **核心能力**　使用统一身份认证密码、扫码、短信或 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 登录校园网。按出口查看状态、配置自动重连或管理在线设备。IPGW Key 仅可用于网关登录。
-- **流量与账单**　`0.2.0-beta` 内置协议内核 `v1.9.5`，支持全年热力图、结算趋势、月度缴费和按账号保存历史。流量改用十进制 GB，原始字节数不变。查看[示例界面](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/webui.md#界面一览)。
+- **流量与账单**　支持全年热力图、结算趋势、月度缴费和按账号保存历史。流量按十进制 GB 显示，原始字节数不变。查看[示例界面](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/webui.md#界面一览)。
+- **版本核对**　在「设置与安全 → 版本与安全更新」查看 WebUI 和内置内核版本，手机端从「系统 → 关于」进入。[官网](https://ipgw.unbalancedcat.cn/)提供在线体验和部署指南。
 
 ---
 
@@ -68,7 +69,7 @@ docker compose up -d
 |---|---|
 | `beta` | 预发布浮动标签，自动指向最新 `ui-v*` 预发布版本（正式版发布时不会更新 `beta`） |
 | `latest` / `X.Y` | 正式版浮动标签（正式版发布后启用） |
-| `0.2.0-beta` | 精确版本示例，部署前核对所选仓库的标签列表 |
+| `0.2.1-beta` | 固定版本示例，对应 `ui-v0.2.1-beta` 和内核 `v1.9.5`。请在所选仓库的标签列表中确认镜像已经发布后再使用 |
 | `sha-<7位提交>` | 按 Git 提交精确锚定的不可变标签 |
 
 从 [Docker Hub 的标签列表](https://hub.docker.com/r/unbalancedcat/ipgw-meta/tags) 选择已发布标签，写入 `.env` 的 `IPGW_IMAGE_TAG`。若使用浮动标签，升级时手动拉取并重建容器。保留原来的数据卷。

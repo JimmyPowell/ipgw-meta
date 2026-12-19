@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const bundledUITag = "ui-v" + historyIntroVersion
+
 func TestDevPreviewScopeAndUpdateCheck(t *testing.T) {
 	for _, version := range []string{"dev", "dev-local"} {
 		s := testBillServer(t, privateTestDir(t), newFakeStore(), &fakeGateway{})
@@ -61,9 +63,9 @@ func TestDevPreviewScopeAndUpdateCheck(t *testing.T) {
 }
 
 func TestHistoryReleaseIntroOffline(t *testing.T) {
-	for _, seen := range []string{"", "ui-v0.1.16-beta"} {
+	for _, seen := range []string{"", "ui-v0.1.16-beta", "ui-v0.2.0-beta"} {
 		s := testBillServer(t, privateTestDir(t), newFakeStore(), &fakeGateway{})
-		s.opts.Version = "ui-v0.2.0-beta"
+		s.opts.Version = bundledUITag
 		s.opts.UIReleasesURL = "invalid"
 		if e := s.stateStore.SetLastSeenVersion(seen); e != nil {
 			t.Fatal(e)
@@ -81,7 +83,7 @@ func TestHistoryReleaseIntroOffline(t *testing.T) {
 			t.Fatal("missing release note")
 		}
 		s.handleUpdateChangelogSeen(httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil))
-		if check() {
+		if check() || s.stateStore.LastSeenVersion() != bundledUITag {
 			t.Fatal("repeated release note")
 		}
 	}
@@ -106,7 +108,8 @@ func introAction(s *Server, action, id string) int {
 func TestBundledIntroduction(t *testing.T) {
 	store := newFakeStore()
 	s := testBillServer(t, privateTestDir(t), store, &fakeGateway{})
-	s.opts.Version = "ui-v0.2.0-beta"
+	const previous = "ui-v0.2.0-beta"
+	s.opts.Version = previous
 	s.opts.UIReleasesURL = "invalid"
 	first := introCheck(t, s)
 	if first.Mode != "existing" || first.Claim == "" || !introCheck(t, s).Claimed || s.stateStore.LastSeenVersion() != "" {
@@ -124,15 +127,15 @@ func TestBundledIntroduction(t *testing.T) {
 	if introAction(s, "seen", next.Claim) != 200 || introCheck(t, s).ShouldShowWhatsNew {
 		t.Fatal("acknowledgement")
 	}
-	s.opts.Version = "0.2.0-beta"
+	s.opts.Version = normalizeUI(previous)
 	if introCheck(t, s).ShouldShowWhatsNew {
 		t.Fatal("prefix")
 	}
 	s.opts.Version = "ui-v0.1.16-beta"
-	if introCheck(t, s).ShouldShowWhatsNew || introAction(s, "", "") != 200 || s.stateStore.LastSeenVersion() != "ui-v0.2.0-beta" {
+	if introCheck(t, s).ShouldShowWhatsNew || introAction(s, "", "") != 200 || s.stateStore.LastSeenVersion() != previous {
 		t.Fatal("rollback")
 	}
-	s.opts.Version = "ui-v0.2.1-beta"
+	s.opts.Version = bundledUITag
 	var wg sync.WaitGroup
 	claims := make(chan ChangelogResponse, 6)
 	for range cap(claims) {
@@ -143,7 +146,7 @@ func TestBundledIntroduction(t *testing.T) {
 	close(claims)
 	n := 0
 	for v := range claims {
-		if v.Mode != "upgrade" {
+		if v.Mode != "upgrade" || v.LastSeenVersion != previous || v.CurrentVersion != bundledUITag || v.Error != "" {
 			t.Fatal("mode")
 		}
 		if v.ShouldShowWhatsNew {
@@ -155,7 +158,7 @@ func TestBundledIntroduction(t *testing.T) {
 		t.Fatal("concurrent claim count", n)
 	}
 	s.stateStore.path = s.opts.ConfigBaseDir
-	if introAction(s, "seen", next.Claim) != 500 || s.stateStore.LastSeenVersion() != "ui-v0.2.0-beta" {
+	if introAction(s, "seen", next.Claim) != 500 || s.stateStore.LastSeenVersion() != previous {
 		t.Fatal("failed write marked as read")
 	}
 }
@@ -165,16 +168,17 @@ func TestNewInstallationBillingCard(t *testing.T) {
 	store.cfg.DefaultProfile = ""
 	dir := privateTestDir(t)
 	s := testBillServer(t, dir, store, &fakeGateway{})
-	s.opts.Version = "ui-v0.2.0-beta"
+	s.opts.Version = bundledUITag
 	first := introCheck(t, s)
-	if first.Mode != "fresh" || !first.BillingIntro || first.ShouldShowWhatsNew || !introCheck(t, s).BillingIntro {
+	again := introCheck(t, s)
+	if first.Mode != "fresh" || !first.BillingIntro || first.ShouldShowWhatsNew || !again.BillingIntro || again.ShouldShowWhatsNew {
 		t.Fatal("fresh install")
 	}
 	if introAction(s, "dismiss_billing", "") != 200 || introCheck(t, s).BillingIntro {
 		t.Fatal("dismissal")
 	}
 	s.opts.Version = "dev-local"
-	if introCheck(t, s).ShouldShowWhatsNew || s.stateStore.LastSeenVersion() != "ui-v0.2.0-beta" {
+	if introCheck(t, s).ShouldShowWhatsNew || s.stateStore.LastSeenVersion() != bundledUITag {
 		t.Fatal("dev isolation")
 	}
 }
@@ -187,7 +191,7 @@ func TestInvalidStateCannotConsumeIntro(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.stateStore = NewStateStore(dir)
-	s.opts.Version = "ui-v0.2.0-beta"
+	s.opts.Version = bundledUITag
 	w := httptest.NewRecorder()
 	s.handleUpdateChangelog(w, httptest.NewRequest("GET", "/?only_check=1&local=1", nil))
 	if w.Code != 500 || s.stateStore.LastSeenVersion() != "" || s.introduction.id != "" {

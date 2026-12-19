@@ -245,6 +245,15 @@ test("particles part around a stationary mouse on either margin and flow back on
     await expect.poll(density).toBeGreaterThan(4000);
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + box.width * u, box.y + box.height * v);
+    // Simulate late content above the viewport and the corresponding scroll
+    // adjustment. The stream stays at the same position under the pointer.
+    await canvas.evaluate(el => {
+      const top = el.getBoundingClientRect().top;
+      const spacer = document.createElement("div");
+      spacer.style.height = "2px";
+      document.body.prepend(spacer);
+      window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: "instant" });
+    });
     await expect.poll(density).toBeLessThan(3000);
     await page.mouse.move(960, 480);
     await expect.poll(density).toBeGreaterThan(4000);
@@ -256,8 +265,14 @@ test("download streams stay in the margins and stop when paused or off screen", 
   await page.goto("/#install");
   const canvas = page.locator(".install-stream canvas");
   const pixels = () => canvas.first().evaluate(el => el.toDataURL());
-  await expect(page.locator("#install .command")).toBeInViewport();
-  const box = await page.locator("#install .command").boundingBox();
+  // Hydration can replace the server's default command with the detected OS's command.
+  const install = page.locator("#install");
+  await expect(install).toBeInViewport();
+  await install.locator("astro-island[ssr]").waitFor({ state: "detached" });
+  await page.evaluate(() => document.fonts.ready);
+  const command = install.locator(".command");
+  await expect(command).toBeInViewport();
+  const box = await command.boundingBox();
   const left = await canvas.first().boundingBox();
   const right = await canvas.last().boundingBox();
   expect(left.x + left.width).toBeLessThan(box.x);

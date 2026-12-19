@@ -7,6 +7,17 @@ description: 查看桌面客户端与 WebUI 的 ui-v 版本，以及命令行客
 
 ## 桌面客户端与 WebUI
 
+### ui-v0.2.1-beta
+
+[发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.1-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)
+
+- 在「设置与安全」的「版本与安全更新」卡片中可直接打开 [IPGW-Meta 官网](/)。手机上请前往「系统 → 关于」。
+- [账单日期选择器](/guides/devices-and-billing/)会根据窗口位置调整展开方向。小窗口中也能查看最后一周并使用「取消」「确定」。常用范围保留今天、近 7 天、近 30 天和全部。
+- 手机「关于」页与侧栏统一显示开发版（DEV）和测试版（BETA）标识。
+- 修复日志达到 500 条后自动滚动停止的问题。开启自动滚动后，新日志只带动日志列表滚动。
+
+本版内置协议内核仍为 `v1.9.5`。从 `ui-v0.2.0-beta` 升级时，保留原配置和数据目录。
+
 ### ui-v0.2.0-beta
 
 2026-12-18 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.0-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)

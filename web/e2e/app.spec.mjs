@@ -22,7 +22,8 @@ for (const mode of ["read", "fresh", "upgrade", "dev", "tray", "mini"]) {
       await expect(page.getByTitle(mode === "mini" ? "切换完整窗口" : "打开完整仪表盘")).toBeVisible();
       expect(app.operations).not.toContain("update/preview");
     } else if (["upgrade", "dev"].includes(mode)) {
-      await expect(page.getByRole("dialog")).toContainText("十进制");
+      await expect(page.getByRole("dialog")).toContainText("IPGW-Meta 官网");
+      await expect(page.getByRole("dialog")).toContainText("日期选择器");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       if (mode === "upgrade")
