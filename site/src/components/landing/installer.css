@@ -1,0 +1,127 @@
+.ipgw-landing #install {
+  position: relative;
+  width: 100%;
+  --gutter: max(4%, 50% - 32.5rem);
+  padding-inline: var(--gutter);
+  padding-block: clamp(1.5rem, 4svh, 4rem);
+  & .heading { justify-content: center; margin-bottom: clamp(1rem, 3svh, 2.5rem); }
+  & h2 { font-size: clamp(2rem, 3.6vw, 3.75rem); }
+}
+
+.ipgw-landing .installer {
+  text-align: center;
+  & button {
+    display: inline-flex; justify-content: center; align-items: center; gap: .35rem;
+    font: inherit; padding: 0; color: var(--copy); background: transparent; border: 0;
+  }
+  & button:hover { color: var(--ink); }
+  & .products {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 53rem; margin-inline: auto; border-bottom: 1px solid var(--line);
+  }
+  & .products button {
+    gap: .65rem; font-size: clamp(1rem, 1.45vw, 1.25rem);
+    padding: .85rem 0 1rem; margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: 0;
+  }
+  & .products button[aria-pressed="true"] { color: var(--ink); border-color: currentColor; }
+  & .install-body { margin-top: clamp(1.25rem, 3.7svh, 3rem); }
+  & :is(.platforms,.downloads,.manual) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  }
+  & .platforms {
+    gap: .4rem; min-height: 3.1rem; font-size: clamp(1rem, 1.22vw, 1.125rem);
+  }
+  & .platforms button {
+    min-height: 3.1rem; padding: .55rem 1rem; border-radius: 99px;
+  }
+  & .platforms button[aria-pressed="true"] {
+    color: var(--ink); background: var(--soft); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  & .downloads { margin-top: clamp(1rem, 2.6svh, 2rem); gap: .75rem; }
+  & .downloads .primary {
+    min-height: 3.6rem; padding: .8rem 1.7rem; gap: .65rem; font-size: clamp(1.05rem, 1.35vw, 1.25rem);
+  }
+  & .install-info {
+    margin-top: 1rem; font-size: clamp(1rem, 1.15vw, 1.1rem); text-wrap: balance;
+  }
+  & :is(.install-info,.manual) a {
+    display: inline-flex; white-space: nowrap; gap: .2rem; align-items: center;
+  }
+  & .install-info a { color: var(--accent); }
+  & :is(.install-info,.manual) a:hover { color: var(--accent); text-decoration: underline; }
+  & .command {
+    max-width: 61rem; margin: clamp(1.45rem, 4svh, 3.2rem) auto 0; padding: 1rem 1.45rem 1.2rem;
+    text-align: left; background: var(--surface); border-radius: 1rem;
+  }
+  & .command-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+  & .command-label { font-size: 1.1rem; font-weight: 600; letter-spacing: normal; }
+  & .command-heading p { font-size: .93rem; }
+  & .command button {
+    margin-left: auto; min-width: 8rem; min-height: 2.75rem; color: var(--ink);
+    font-size: .96rem; background: var(--soft); border-radius: 99px;
+  }
+  & .command button:hover, & .command button[data-copied="true"] { color: var(--accent); }
+  /* Reserve three lines for the longest Bash command so the actions stay in place. */
+  & .command code {
+    display: grid; align-content: center; min-height: 3lh;
+    font-size: clamp(.95rem, 1.2vw, 1.05rem); line-height: 1.6; overflow-wrap: anywhere; user-select: all;
+  }
+  & .manual {
+    gap: 0 clamp(1rem, 2vw, 1.75rem); margin-top: .65rem; color: var(--copy); font-size: .93rem;
+  }
+  & .manual a { min-height: 2.75rem; }
+}
+
+@media (max-width: 64rem) {
+  .ipgw-landing .installer {
+    /* The CLI has six targets. All products share the same space for two rows. */
+    & .platforms { min-height: 6.2rem; }
+    & div.platforms {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: 42rem; margin-inline: auto; align-content: center;
+    }
+    & .platforms:has(button:nth-child(4):last-child) {
+      grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 28rem;
+    }
+    & .platforms button { min-height: 2.9rem; padding: .4rem .2rem; }
+    & .downloads { margin-top: 1rem; }
+    & .install-info { min-height: 2lh; max-width: 36em; margin-inline: auto; }
+    & .command { margin-top: 1.4rem; }
+    & .command code { min-height: 4lh; }
+  }
+}
+
+@media (max-width: 43rem) {
+  .ipgw-landing #install { padding-block: 1rem; }
+  .ipgw-landing #install .heading { margin-bottom: .65rem; }
+  .ipgw-landing .installer {
+    & .products button { flex-direction: column; gap: .45rem; font-size: clamp(.75rem, 3.45vw, .97rem); }
+    & .install-body { margin-top: .85rem; }
+    & .platforms { min-height: 7.4rem; font-size: .95rem; }
+    & .platforms button { flex-direction: column; gap: 0; min-height: 3.5rem; line-height: 1.4; border-radius: .85rem; }
+    & .platforms button span { font-size: .85rem; }
+    & .downloads { margin-top: .85rem; gap: .45rem; }
+    & .downloads .primary { min-height: 3.2rem; font-size: 1rem; padding: .7rem 1.1rem; gap: .45rem; }
+    & .downloads .primary:not(:only-child) .target { display: none; }
+    & .install-info { font-size: .92rem; margin-top: .75rem; }
+    & .command { padding: .75rem .95rem 1rem; margin-top: 1.25rem; }
+    & .command-heading {
+      display: grid; grid-template-columns: 1fr auto; gap: .25rem; margin-bottom: .7rem;
+    }
+    & .command-label { font-size: 1rem; }
+    & .command-heading p { grid-column: 1 / -1; font-size: .85rem; }
+    & .command button { grid-column: 2; grid-row: 1; min-width: 6.5rem; font-size: .85rem; }
+    /* The CLI Bash command wraps to seven lines with wider monospace fonts. */
+    & .command code { font-size: .87rem; line-height: 1.4; min-height: 7lh; }
+    & .manual { font-size: .85rem; gap: 0 .9rem; align-content: center; min-height: 5.5rem; }
+  }
+}
+
+@media (max-width: 24rem) {
+  .ipgw-landing .installer {
+    & .platforms button span { font-size: .79rem; }
+    & .downloads .primary { font-size: .9rem; padding-inline: .8rem; }
+    & .command-label { font-size: .87rem; }
+    & .command-heading p { font-size: .8rem; }
+  }
+}

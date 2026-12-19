@@ -18,6 +18,7 @@ export type Memory = Partial<Record<Kind, PageMemory>>;
 export type ViewState = {
   kind: Kind;
   mode: CalendarMode;
+  usageFocus?: { date: string; from: string; to: string };
   line: Partial<Record<Kind, boolean>>;
   collapsed: Partial<Record<Kind, boolean>>;
 };

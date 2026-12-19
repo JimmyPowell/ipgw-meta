@@ -56,6 +56,7 @@ export function HistoryView({
   const [chartError, setChartError] = useState("");
   const [search, setSearch] = useState(cached?.search ?? "");
   const [scroll, setScroll] = useState<{ left?: number }>(cached?.scroll ?? {});
+  const [focus, setFocus] = useState({ date: "", revision: 0 });
   const collapsed = view.collapsed[kind],
     line = Boolean(view.line[kind]);
   const update = (f: Partial<Filter>) => {
@@ -65,6 +66,22 @@ export function HistoryView({
   useLayoutEffect(() => {
     if (memory) memory[kind] = { year, source, stats, filter, search, details, scroll };
   }, [memory, kind, year, source, stats, filter, search, details, scroll]);
+  // Consume a deep link once, even if this page was already mounted. Subsequent
+  // tab changes should restore the user's own filters from page memory.
+  useLayoutEffect(() => {
+    if (!usage || !view.usageFocus) return;
+    const { date, from, to } = view.usageFocus;
+    const nextYear = Number(date.slice(0, 4));
+    if (nextYear !== year || source !== "combined") setStats(undefined);
+    setYear(nextYear);
+    setSource("combined");
+    setSearch("");
+    setDetails(undefined);
+    set({ kind, page: 1, size: filter.size, from, to });
+    setScroll({});
+    setFocus(prev => ({ date, revision: prev.revision + 1 }));
+    change({ ...view, usageFocus: undefined });
+  }, [view, change, kind, usage, year, source, filter.size]);
   useEffect(() => {
     if (collapsed) return;
     let live = true;
@@ -195,6 +212,7 @@ export function HistoryView({
                   value={String(year)}
                   onValueChange={(v) => {
                     setYear(+v);
+                    setFocus({ date: "", revision: 0 });
                     setStats(undefined);
                     setScroll({});
                     setSource(usage ? "combined" : "");
@@ -237,7 +255,8 @@ export function HistoryView({
               !chartError && <div className="chart-skeleton" role="status" aria-label="正在读取图表" />
             ) : usage ? (
               <TrafficHeatmap
-                key={year}
+                key={year + "-" + focus.revision}
+                initialDate={focus.date}
                 points={stats.points}
                 year={year}
                 mode={mode}

@@ -1,0 +1,42 @@
+---
+import { CirclePause, CirclePlay } from 'lucide-react';
+---
+<button type="button" class="motion-toggle" aria-label="关闭动画" title="关闭动画">
+  <CirclePause size={19} aria-hidden="true" /><CirclePlay size={19} aria-hidden="true" />
+  <span>关闭动画</span>
+</button>
+
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.motion-toggle');
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-reduced-motion: reduce)');
+  const key = 'ipgw-motion-off';
+
+  function refresh() {
+    const paused = root.hasAttribute('data-motion-off');
+    const label = system.matches ? '系统已关闭动画' : paused ? '开启动画' : '关闭动画';
+    for (const button of buttons) {
+      button.disabled = system.matches;
+      button.toggleAttribute('data-paused', system.matches || paused);
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      button.querySelector('span')!.textContent = label;
+    }
+  }
+
+  for (const button of buttons) button.addEventListener('click', () => {
+    const paused = root.toggleAttribute('data-motion-off');
+    try {
+      if (paused) localStorage.setItem(key, '1');
+      else localStorage.removeItem(key);
+    } catch { /* The switch remains usable without persistent storage. */ }
+    refresh();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key !== key && event.key !== null) return;
+    root.toggleAttribute('data-motion-off', event.newValue === '1');
+    refresh();
+  });
+  system.addEventListener('change', refresh);
+  refresh();
+</script>

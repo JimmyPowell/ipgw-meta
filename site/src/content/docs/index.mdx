@@ -1,0 +1,19 @@
+---
+title: 东北大学校园网非官方开源客户端
+head:
+  - tag: title
+    content: &homepageTitle 'IPGW-Meta | 东北大学校园网非官方开源客户端'
+  - tag: meta
+    attrs:
+      property: og:title
+      content: *homepageTitle
+description: 东北大学校园网非官方开源客户端与 Go SDK。在线体验快控面板和 CLI，下载桌面端或部署 NAS WebUI。
+template: splash
+---
+
+import Landing from '../../components/landing/Landing.astro';
+import { SimulatorShowcase } from '../../components/simulator';
+
+<Landing>
+  <SimulatorShowcase client:load />
+</Landing>

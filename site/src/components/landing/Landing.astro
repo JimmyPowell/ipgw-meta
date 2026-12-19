@@ -1,0 +1,107 @@
+---
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronRight, Plus, BookOpen, Code2, ShieldCheck } from 'lucide-react';
+import Installer, { QuickDownload } from './Installer';
+import Signal from './Signal.astro';
+import InstallStream from './InstallStream.astro';
+import MotionPreview from './MotionPreview.astro';
+import FeatureWave from './FeatureWave.astro';
+import { repository } from '../../releases';
+import './landing.css';
+
+const docs = repository + '/blob/main/docs/';
+const guides = [
+  { icon: BookOpen, title: '第一次登录', href: '/guides/auth-methods/', text: '临时使用可以扫码。需要断线重连时，再添加账号配置并授权。' },
+  { icon: ShieldCheck, title: '登录成功的判断', href: docs + 'architecture/protocol-correctness.md#proto-login-001登录成功不变量', text: '网关确认登录后，客户端还会复查在线状态，核对账号是否与目标完全一致。' },
+  { icon: Code2, title: '接入 Go SDK', href: docs + 'reference/go-sdk.md', text: '在自己的 Go 项目中查询状态、管理在线设备，或用 CLI 的 JSON 输出对接脚本。' },
+];
+const faq = [
+  ['为什么开启代理后连不上校园网？', '先确认已接入校园网，再用 ipgw-meta doctor --probe 检查网络。若使用 TUN 或 Fake-IP，请对照指南检查校园网域名的直连和 DNS 设置。', docs + 'runbooks/tun-troubleshooting.md', '查看排查步骤'],
+  ['手机可以用吗？', '可以用手机浏览器访问你部署的 WebUI。登录校园网的是运行服务的设备。远程访问前请配置管理鉴权和 HTTPS。', '/getting-started/web-docker/', '部署 WebUI'],
+  ['可以用 IPGW Key 自动重连吗？', '桌面端和 WebUI 的自动重连规则需要授权使用 CAS 密码。命令行的前台保活也支持 IPGW Key。', '/guides/network-and-reconnect/', '了解重连规则'],
+  ['流量和账单历史保存在什么地方？', '默认不开启持久保存和自动同步，两项可以按账号分别授权。保存后，历史文件位于运行客户端或 WebUI 服务的机器上，未加密，同一实例的管理员可查看。', '/guides/devices-and-billing/', '管理账单与历史'],
+  ['目标设备没有外网，怎么安装？', '用能上网的设备下载对应平台的安装包和同版本 SHA256SUMS，复制到目标设备后核对校验值。CLI 离线安装还需带上同版本安装脚本。', '/faq/#无法访问-github-时如何离线安装', '查看离线安装步骤'],
+];
+---
+<div class="ipgw-landing not-content">
+  <div class="hero">
+    <Signal />
+    <section class="intro" aria-labelledby="landing-title">
+      <div class="hero-brand">IPGW-Meta</div>
+      <h1 id="landing-title">全新校园网体验</h1>
+      <p>一键连接东北大学校园网，断线自动重连</p>
+      <small class="project-note">东北大学校园网非官方开源客户端</small>
+      <div class="actions">
+        <QuickDownload client:load />
+        <a class="secondary" href="#demo">在线体验<ArrowDown size={17}/></a>
+      </div>
+      <a class="platform-link" href="#install">所有平台与安装方式 <ChevronRight size={15}/></a>
+    </section>
+    <a class="scroll-cue" href="#demo" aria-label="向下查看交互演示"><ArrowDown size={22} strokeWidth={1.5}/></a>
+  </div>
+  <MotionPreview />
+  <section id="demo" aria-label="在线体验">
+    <div class="demo-heading">
+      <h2>在线体验</h2>
+      <a class="release" href="#demo" data-scene="account">体验全年流量热力图 <ArrowRight size={15}/></a>
+    </div>
+    <slot />
+  </section>
+  <FeatureWave />
+  <section class="band features" aria-label="功能体验">
+    <article>
+      <div class="art calendar-art" data-feature="heatmap"></div>
+      <div>
+        <h2>哪天用的流量最多？</h2>
+        <p>点选一天查看用量，或切换到周小计、月累计。试着找找看，这学期哪几个周末的流量最高？</p>
+        <a href="#demo" data-scene="account" data-detail>查看明细 <ArrowUpRight size={17}/></a>
+        <a href="/guides/devices-and-billing/#看懂全年流量与结算趋势">了解统计方式 <ChevronRight size={16}/></a>
+      </div>
+    </article>
+    <article>
+      <div class="art network-art" data-feature="network"></div>
+      <div>
+        <h2>两张网卡，各连各的</h2>
+        <p>有线和 Wi-Fi 可以分别绑定账号。点「编辑」调整账号和重连间隔，或单独检查并重连其中一张网卡。</p>
+        <a href="#demo" data-scene="reconnect">管理重连规则 <ArrowUpRight size={17}/></a>
+        <a href="/guides/network-and-reconnect/">了解多网卡配置 <ChevronRight size={16}/></a>
+      </div>
+    </article>
+    <article>
+      <div class="art tray-art" data-feature="tray"></div>
+      <div>
+        <h2>用快控面板切换账号</h2>
+        <p>打开快控面板即可查看连接状态。选好已保存的账号后点登录，也可以暂时关闭所有网卡的自动重连。</p>
+        <a href="#demo" data-scene="tray">打开完整演示 <ArrowUpRight size={17}/></a>
+        <a href="/getting-started/desktop-gui/">阅读桌面端指南 <ChevronRight size={16}/></a>
+      </div>
+    </article>
+  </section>
+  <section class="band install" id="install">
+    <InstallStream />
+    <div class="heading"><h2>下载与安装</h2></div>
+    <Installer client:visible />
+  </section>
+  <section class="band guides" aria-label="使用指南">
+    {guides.map(({ icon: Icon, title, text, href }) => <a href={href}>
+      <Icon size={23}/><h3>{title}<ArrowUpRight size={17}/></h3><p>{text}</p>
+    </a>)}
+  </section>
+  <section class="band faq"><div><h2>常见问题</h2><a class="more" href="/faq/">全部问题与排障 <ArrowRight size={16}/></a></div>
+    <div>{faq.map(([question, answer, href, link]) => <details>
+      <summary>{question}<Plus size={18}/></summary><p>{answer} <a href={href}>{link}</a></p>
+    </details>)}</div>
+  </section>
+</div>
+<script>
+  // The live frames keep their geometry and can be used throughout the reveal.
+  if ('IntersectionObserver' in window && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('feature-visible');
+        observer.unobserve(target);
+      }
+    }, { threshold: .12 });
+    document.querySelectorAll('.features article > div:last-child').forEach(node => observer.observe(node));
+  }
+</script>

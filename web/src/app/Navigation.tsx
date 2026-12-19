@@ -20,8 +20,10 @@ import { type AppView } from "./useApplication";
 export function Navigation({
   app,
   handleTopBarMouseDown,
+  windowControls,
 }: {
   app: AppView;
+  windowControls: boolean;
   handleTopBarMouseDown: React.MouseEventHandler;
 }) {
   const {
@@ -82,7 +84,7 @@ export function Navigation({
           <div className="flex flex-col gap-2 min-h-0 px-2.5 overflow-x-hidden overflow-y-auto">
             <div
               onMouseDown={handleTopBarMouseDown}
-              onDoubleClick={() => auth.desktop_mode && void api.windowAction("maximize")}
+              onDoubleClick={() => windowControls && auth.desktop_mode && void api.windowAction("maximize")}
               className="flex items-center gap-2.5 h-14 pl-1 select-none shrink-0"
             >
               <img src="/logo.png" alt="IPGW-Meta" draggable={false} className="size-9 shrink-0 object-contain" />

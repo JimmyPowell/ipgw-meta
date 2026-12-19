@@ -4,7 +4,7 @@ import { TrayView } from "../tray/TrayView";
 import { type AppView } from "./useApplication";
 import { GlobalDialogs } from "./GlobalDialogs";
 
-export function CompactWindow({ app }: { app: AppView }) {
+export function CompactWindow({ app, allowDetach = true }: { app: AppView; allowDetach?: boolean }) {
   const {
     isTrayRoute,
     auth,
@@ -29,7 +29,7 @@ export function CompactWindow({ app }: { app: AppView }) {
     setDesktopMode,
   } = app;
 
-  const canTearOff = isTrayRoute && Boolean(auth.desktop_mode);
+  const canTearOff = allowDetach && isTrayRoute && Boolean(auth.desktop_mode);
   const useNativeTearOff = canTearOff && systemInfo?.os === "windows";
   return (
     <>

@@ -11,7 +11,7 @@ import { Navigation } from "./Navigation";
 import { GlobalDialogs } from "./GlobalDialogs";
 import { StartupAlerts } from "./StartupAlerts";
 
-export function AppShell({ app }: { app: AppView }) {
+export function AppShell({ app, windowControls = true }: { app: AppView; windowControls?: boolean }) {
   const {
     mainScrollRef,
     mainTabContentRef,
@@ -45,7 +45,7 @@ export function AppShell({ app }: { app: AppView }) {
   };
 
   const handleTopBarMouseDown = (e: React.MouseEvent) => {
-    if (!auth.desktop_mode || e.button !== 0) return;
+    if (!windowControls || !auth.desktop_mode || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button, a, input, select")) return;
     void api.windowAction("drag");
   };
@@ -63,7 +63,7 @@ export function AppShell({ app }: { app: AppView }) {
     >
       <SyncIndicator vault={vault} />
       {/* Native 8-directional resize handles for frameless desktop window */}
-      {auth.desktop_mode && (
+      {auth.desktop_mode && windowControls && (
         <>
           <div
             onMouseDown={handleResizeMouseDown("n")}
@@ -100,17 +100,18 @@ export function AppShell({ app }: { app: AppView }) {
         </>
       )}
 
-      <Navigation app={app} handleTopBarMouseDown={handleTopBarMouseDown} />
+      <Navigation app={app} windowControls={windowControls} handleTopBarMouseDown={handleTopBarMouseDown} />
       {/* Main Column (independent viewport-locked scroll container; outer window has no scrollbar) */}
       <div className="flex-1 h-full flex flex-col min-w-0 overflow-hidden">
         {auth.desktop_mode && (
           <header
             onMouseDown={handleTopBarMouseDown}
-            onDoubleClick={() => void api.windowAction("maximize")}
+            onDoubleClick={windowControls ? () => void api.windowAction("maximize") : undefined}
             className="h-9 shrink-0 flex items-center justify-end pl-2 pr-0 select-none"
           >
-            <div className="flex items-stretch h-full">
+            <div className="flex items-stretch h-full" inert={!windowControls}>
               <button
+                disabled={!windowControls}
                 type="button"
                 onClick={() => setDesktopMode("mini")}
                 title="切换 Mini 模式"
@@ -119,6 +120,7 @@ export function AppShell({ app }: { app: AppView }) {
                 <Minimize2 className="h-3.5 w-3.5" />
               </button>
               <button
+                disabled={!windowControls}
                 type="button"
                 onClick={() => void api.windowAction("minimize")}
                 title="最小化"
@@ -127,6 +129,7 @@ export function AppShell({ app }: { app: AppView }) {
                 <Minus className="h-3.5 w-3.5" />
               </button>
               <button
+                disabled={!windowControls}
                 type="button"
                 onClick={() => void api.windowAction("maximize")}
                 title="最大化 / 还原"
@@ -135,6 +138,7 @@ export function AppShell({ app }: { app: AppView }) {
                 <Square className="h-3 w-3" />
               </button>
               <button
+                disabled={!windowControls}
                 type="button"
                 onClick={() => void api.windowAction("close")}
                 title={prefs.close_to_tray ? "隐藏到托盘" : "退出应用"}

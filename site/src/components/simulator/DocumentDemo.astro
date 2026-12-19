@@ -1,0 +1,86 @@
+<dialog class="ipgw-doc-demo not-content" aria-label="在线体验" data-pagefind-ignore>
+  <div class="demo-loading">
+    <p role="status">正在加载在线体验…</p>
+    <button type="button" hidden>重试</button>
+    <button type="button" data-dismiss>返回文档</button>
+  </div>
+  <div data-demo-host></div>
+</dialog>
+
+<script>
+  import { requestedTab } from './demoScene';
+
+  const dialog = document.querySelector<HTMLDialogElement>('.ipgw-doc-demo');
+  if (dialog) setup(dialog);
+
+  function setup(dialog: HTMLDialogElement) {
+    const status = dialog.querySelector('[role="status"]')!;
+    const retry = dialog.querySelector<HTMLButtonElement>('button')!;
+    const host = dialog.querySelector<HTMLElement>('[data-demo-host]')!;
+    let render: ((tab?: string) => void) | undefined;
+    let pending: string | undefined;
+    let loading = false;
+
+    function dismiss() {
+      pending = undefined;
+      render?.();
+      dialog.close();
+    }
+
+    async function show() {
+      if (!dialog.open) dialog.showModal();
+      if (loading) return;
+      if (!render) {
+        loading = true;
+        retry.hidden = true;
+        status.textContent = '正在加载在线体验…';
+        try {
+          const { mount } = await import('./mountDocumentDemo');
+          render = mount(host, dismiss);
+        } catch {
+          status.textContent = '暂时无法加载在线体验。';
+          retry.hidden = false;
+          return;
+        } finally {
+          loading = false;
+        }
+      }
+      if (pending) render(pending);
+    }
+
+    window.addEventListener('ipgw:demo', event => {
+      const tab = requestedTab(event);
+      if (!tab) return;
+      pending = tab;
+      void show();
+    });
+    retry.addEventListener('click', show);
+    dialog.querySelector('[data-dismiss]')!.addEventListener('click', dismiss);
+    dialog.addEventListener('cancel', event => {
+      // The mounted simulator handles Esc itself, including inside its frames.
+      event.preventDefault();
+      if (!host.childElementCount) dismiss();
+    });
+  }
+</script>
+
+<style is:global>
+  html:has(.ipgw-doc-demo[open]) { overflow: hidden; scrollbar-gutter: stable; }
+  .ipgw-doc-demo {
+    position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+    width: 100%; height: 100dvh; max-width: none; max-height: none;
+    overflow: hidden; background: var(--paper); color: var(--ink); line-height: 1.6;
+  }
+  .ipgw-doc-demo::backdrop { background: var(--paper); }
+  .ipgw-doc-demo p { margin: 0; }
+  .ipgw-doc-demo button { cursor: pointer; }
+  .ipgw-doc-demo button:disabled { cursor: wait; opacity: .65; }
+  .ipgw-doc-demo :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .ipgw-doc-demo .demo-loading {
+    min-height: 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .75rem;
+  }
+  .ipgw-doc-demo:has(.simulator) .demo-loading { display: none; }
+  .ipgw-doc-demo .demo-loading button {
+    font: inherit; color: inherit; background: var(--soft); border: 0; border-radius: 2rem; padding: .5rem 1rem;
+  }
+</style>

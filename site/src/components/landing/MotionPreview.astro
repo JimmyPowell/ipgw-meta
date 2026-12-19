@@ -1,0 +1,57 @@
+---
+import { Minus, Pin, SlidersHorizontal } from 'lucide-react';
+import { maxRadius } from './motionSettings';
+
+const sliders = [
+  ['speed', '平流速度', 100, '%'],
+  ['sway', '悬停起伏', 100, '%'],
+  ['follow', '平流跟随', 100, '%'],
+  ['radius', '影响半径', maxRadius, 'px'],
+] as const;
+---
+<template id="motion-template" data-pagefind-ignore>
+  <aside class="motion-preview" aria-label="动效对比">
+    <button type="button" id="motion-toggle" aria-expanded="false" aria-controls="motion-settings">
+      <span><SlidersHorizontal size={14}/>动效对比</span>
+      <span><Minus size={14}/>收起</span>
+    </button>
+    <div id="motion-settings">
+      <button type="button" name="pin" value="1" aria-pressed="false"><Pin size={14}/>固定指针</button>
+      {sliders.map(([name, label, max, unit]) => (
+        <label>
+          {label}
+          <input type="range" min="0" max={max} step="1" name={name} aria-label={label} data-unit={unit} />
+          <span aria-hidden="true"></span>
+        </label>
+      ))}
+    </div>
+  </aside>
+</template>
+
+<style>
+  .motion-preview {
+    position: fixed; left: clamp(1rem, 2vw, 2.5rem); bottom: clamp(1rem, 3svh, 2rem); z-index: 3;
+    padding: .25rem; border-radius: 1.2rem; border: 1px solid var(--line);
+    background: var(--glass); backdrop-filter: blur(18px); box-shadow: 0 .35rem 1.5rem #0001;
+    color: var(--copy); font-size: .82rem; line-height: 1.4;
+  }
+  :global(html:has(.home-nav [aria-expanded="true"], .simulator[data-expanded="true"], [data-search-modal-open])) .motion-preview,
+  #motion-toggle[aria-expanded="false"] + #motion-settings,
+  #motion-toggle[aria-expanded="false"] span:last-child,
+  #motion-toggle[aria-expanded="true"] span:first-child { display: none; }
+  button, #motion-toggle span { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; }
+  button {
+    color: inherit; font: inherit; padding: .36rem .65rem; border: 0;
+    background: transparent; border-radius: 2rem; min-height: 2rem;
+  }
+  button:hover { color: var(--ink); background: var(--soft); }
+  button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
+  #motion-toggle[aria-expanded="true"] { position: absolute; top: .5rem; right: .5rem; }
+  #motion-settings { display: grid; justify-items: start; gap: .42rem; padding: .25rem; }
+  label { display: flex; align-items: center; gap: .7rem; min-height: 2rem; padding-inline: .6rem; }
+  input { width: min(7.4rem, 34vw); cursor: pointer; accent-color: var(--ink); }
+  label span { width: 3.15rem; text-align: right; color: var(--ink); }
+  @media (max-width: 960px), (max-height: 560px) {
+    .motion-preview { inset: auto .75rem .75rem auto; }
+  }
+</style>

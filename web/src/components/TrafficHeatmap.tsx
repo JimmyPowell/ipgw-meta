@@ -21,9 +21,11 @@ type Props = {
   mode: CalendarMode;
   onChoose: (from: string, to: string) => void;
   scroll: { left?: number };
+  initialDate?: string;
+  onSelect?: (date: string) => void;
 };
 type Target = { el: HTMLButtonElement; index: number; fixed: boolean };
-export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) {
+export function TrafficHeatmap({ points, year, mode, onChoose, scroll, initialDate, onSelect }: Props) {
   const today = campusDay(new Date());
   const cells = useMemo(() => annualCalendar(year, points, mode, today), [year, points, mode, today]);
   const months = useMemo(() => calendarMonths(cells), [cells]);
@@ -38,7 +40,7 @@ export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) 
       .sort()
       .pop() ?? (today.startsWith(String(year)) ? today : year + "-01-01");
   const [target, set] = useState<Target | null>(null);
-  const [date, remember] = useState("");
+  const [date, remember] = useState(initialDate ?? "");
   const selected = Math.max(
     first,
     cells.findIndex((c) => c.date === (date || fallback)),
@@ -69,9 +71,13 @@ export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) 
     resize.observe(el);
     return () => resize.disconnect();
   }, [scroll, year]);
+  const selectDate = (next: string) => {
+    remember(next);
+    onSelect?.(next);
+  };
   const pick = (el: HTMLButtonElement, i: number, fixed = false) => {
     set((old) => (old?.fixed && !fixed ? old : old?.fixed && old.el === el ? null : { el, index: i, fixed }));
-    if (fixed) remember(cells[i].date);
+    if (fixed) selectDate(cells[i].date);
   };
   const leave = () => set((t) => (t?.fixed ? t : null));
   const amount = cumulative ? month?.value : active.value;
@@ -114,14 +120,15 @@ export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) 
             }
             leave();
           }}
-          className="overflow-x-auto overscroll-x-contain min-w-0 pb-1"
+          className="calendar-scroll overflow-x-auto overscroll-x-contain min-w-0 pb-1"
         >
           <div className="relative pt-[22px] w-max">
             {cells.map(
               (c, i) =>
                 c.inside &&
                 c.date.endsWith("-01") && (
-                  <span key={c.date} className="absolute top-0" style={{ left: Math.floor(i / 7) * 17 + 2 }}>
+                  <span key={c.date} className="absolute top-0"
+                    style={{ left: Math.floor(i / 7) * 17 + 2 }}>
                     {Number(c.date.slice(5, 7))}月
                   </span>
                 ),
@@ -142,13 +149,15 @@ export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) 
                     type="button"
                     data-date={c.date}
                     data-level={level}
+                    aria-current={i === selected && (onSelect || initialDate) ? "date" : undefined}
+                    className={onSelect || initialDate ? "aria-[current=date]:ring-1 ring-foreground ring-offset-1 ring-offset-card" : undefined}
                     tabIndex={i === selected ? 0 : -1}
                     aria-label={(week ? weekText(c) : c.date) + "，" + valueText(v)}
                     aria-pressed={Boolean(target?.fixed && target.index === i)}
                     onMouseEnter={(e) => pick(e.currentTarget, i)}
                     onFocus={(e) => {
                       if (e.currentTarget.matches(":focus-visible")) {
-                        remember(c.date);
+                        selectDate(c.date);
                         pick(e.currentTarget, i);
                       }
                     }}
@@ -195,7 +204,7 @@ export function TrafficHeatmap({ points, year, mode, onChoose, scroll }: Props) 
                   onChoose(week ? active.from : active.date, week ? active.to : active.date);
                 }}
               >
-                {week ? "查看当周明细" : "查看当日明细"}
+                {week ? "查看当周明细" : cumulative && onSelect ? "查看当月明细" : "查看当日明细"}
               </button>
             )}
           </div>

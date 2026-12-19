@@ -1,0 +1,60 @@
+---
+import { ArrowUpRight } from 'lucide-react';
+import { repository, downloadVersions } from '../releases';
+
+const docs = Astro.locals.starlightRoute.hasSidebar;
+---
+<footer id="footer" class="site-footer" data-pagefind-ignore>
+  <div>
+    <a class="wordmark" href="/"><img src="/logo.png" alt="" width="32" height="32"/>IPGW-Meta</a>
+    <p>东北大学校园网非官方开源客户端</p>
+    <div class="related">
+      <a href="https://blog.unbalancedcat.cn/" target="_blank" rel="noopener noreferrer">BHKBlog <ArrowUpRight size={14} aria-hidden="true"/></a>
+      <a href="https://pureeditor.unbalancedcat.cn/welcome" target="_blank" rel="noopener noreferrer">PureEditor <ArrowUpRight size={14} aria-hidden="true"/></a>
+    </div>
+    <a href={repository + '/blob/main/LICENSE'}>MIT License</a>
+  </div>
+  <nav aria-label="产品">
+    <strong>产品</strong>
+    <a href={docs ? '/#demo' : '#demo'} data-demo-scene={docs ? 'desktop' : undefined}>交互演示</a>
+    <a href={repository + '/releases/tag/' + downloadVersions.ui}>GUI / WebUI {downloadVersions.ui}</a>
+    <a href={repository + '/releases/tag/' + downloadVersions.cli}>CLI / SDK {downloadVersions.cli}</a>
+  </nav>
+  <nav aria-label="文档">
+    <strong>文档</strong>
+    <a href="/getting-started/desktop-gui/">桌面端入门</a>
+    <a href="/getting-started/web-docker/">WebUI 与 Docker</a>
+    <a href="/getting-started/cli/">命令行入门</a>
+    <a href="/getting-started/migration/">旧版迁移</a>
+  </nav>
+  <nav aria-label="项目">
+    <strong>项目</strong>
+    <a href={repository}>GitHub</a>
+    <a href={repository + '/issues'}>反馈问题</a>
+    <a href={repository + '/blob/main/docs/architecture/security.md'}>安全说明</a>
+  </nav>
+</footer>
+
+<style>
+  .site-footer {
+    display: grid; grid-template-columns: 1.5fr 1fr .9fr .6fr; gap: 1.75rem;
+    width: min(90%, 72rem); margin-inline: auto; padding: 2.75rem 0;
+    border-top: 1px solid var(--line); color: var(--copy); font-size: .86rem;
+  }
+  p { margin: .65rem 0; }
+  .related { display: flex; flex-wrap: wrap; gap: .55rem 1.25rem; margin-bottom: .65rem; }
+  .related a { display: inline-flex; align-items: center; gap: .18rem; }
+  nav { display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; }
+  strong { color: var(--ink); font-weight: 600; }
+  a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  @media (max-width: 940px) {
+    .site-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 715px) {
+    .site-footer { gap: 1.25rem .75rem; font-size: .82rem; }
+    .site-footer > div { grid-column: 1/-1; }
+  }
+  @media print {
+    .site-footer { display: none; }
+  }
+</style>

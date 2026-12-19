@@ -1,0 +1,62 @@
+@layer theme, starlight, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--foreground);
+  --color-primary-foreground: var(--background);
+}
+
+:root {
+  --sl-font: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --link: #5be1c4;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #111113;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --border: #27272a;
+  --sl-color-bg: var(--background);
+  --sl-color-text: var(--foreground);
+  --sl-color-white: var(--foreground);
+  --sl-color-bg-nav: var(--card);
+  --sl-color-bg-sidebar: var(--card);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-accent: var(--foreground);
+  --sl-color-accent-high: var(--foreground);
+  --sl-color-accent-low: var(--muted);
+  --sl-color-text-invert: var(--background);
+  --sl-color-bg-accent: var(--foreground);
+  --sl-color-text-accent: var(--foreground);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-hairline-shade: var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="light"] {
+  --link: #00766b;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+}
+
+.sl-markdown-content a:not(.not-content a) { color: var(--link); text-underline-offset: .2em; }
+.sl-markdown-content img[src^="/screenshots/"] {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  margin-inline: auto;
+}

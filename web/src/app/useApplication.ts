@@ -43,4 +43,7 @@ export function useApplication() {
   };
 }
 export type Application = ReturnType<typeof useApplication>;
-export type AppView = Application & { auth: AuthStatus };
+export type AppView = Application & {
+  auth: AuthStatus;
+  protectedRuleIds?: ReadonlySet<string>;
+};

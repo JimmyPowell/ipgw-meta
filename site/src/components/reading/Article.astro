@@ -1,0 +1,47 @@
+---
+import { ArrowDown, ArrowUp, Search, X, ZoomIn, ZoomOut } from "lucide-react";
+import "./article.css";
+
+const page = Astro.url.pathname.split("/").filter(Boolean).at(-1);
+const kind = page === "faq" || page === "changelog" ? page : "guide";
+---
+
+<div class="not-content ipgw-reader" data-kind={kind} data-pagefind-ignore="all">
+  <div class="ipgw-find" role="search" aria-label="查找本文" hidden>
+    <Search size={17} aria-hidden="true" />
+    <input type="text" aria-label="查找本文" placeholder="查找本文" autocomplete="off" spellcheck="false" enterkeyhint="next" />
+    <output aria-live="polite" aria-atomic="true"></output>
+    <button type="button" data-previous aria-label="上一处" title="上一处 (Shift + Enter)" disabled>
+      <ArrowUp size={18} aria-hidden="true" />
+    </button>
+    <button type="button" data-next aria-label="下一处" title="下一处 (Enter)" disabled>
+      <ArrowDown size={18} aria-hidden="true" />
+    </button>
+    <button type="button" data-close aria-label="关闭查找" title="关闭查找 (Esc)">
+      <X size={18} aria-hidden="true" />
+    </button>
+  </div>
+
+  <template data-zoom-icon><ZoomIn size={18} aria-hidden="true" /></template>
+  <dialog class="ipgw-viewer" aria-labelledby="ipgw-viewer-caption">
+    <div class="ipgw-viewer-tools">
+      <span id="ipgw-viewer-caption"></span>
+      <button type="button" data-zoom aria-label="查看原图" title="查看原图">
+        <ZoomIn size={20} aria-hidden="true" />
+        <ZoomOut size={20} aria-hidden="true" />
+      </button>
+      <button type="button" data-close aria-label="关闭截图" title="关闭截图 (Esc)" autofocus>
+        <X size={20} aria-hidden="true" />
+      </button>
+    </div>
+    <div class="ipgw-viewer-image" tabindex="0" role="region" aria-label="截图预览"></div>
+  </dialog>
+</div>
+
+<script>
+  import { enhanceArticle } from "./article";
+  const widget = document.querySelector<HTMLElement>(".ipgw-reader");
+  const body = document.querySelector<HTMLElement>("main .sl-markdown-content");
+  const title = document.querySelector<HTMLElement>("main h1");
+  if (widget && body && title) enhanceArticle(widget, body, title);
+</script>

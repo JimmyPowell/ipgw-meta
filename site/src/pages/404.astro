@@ -1,0 +1,21 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+const href = new URL('/404.html', Astro.site).href;
+---
+<StarlightPage frontmatter={{
+  title: '未找到页面',
+  template: 'splash',
+  pagefind: false,
+  head: [
+    { tag: 'link', attrs: { rel: 'canonical', href } },
+    { tag: 'meta', attrs: { name: 'robots', content: 'noindex' } },
+    { tag: 'meta', attrs: { property: 'og:url', content: href } },
+  ],
+}}>
+  <p>这个地址可能已更改。你可以用顶部搜索框查找文档，或从下面的入口继续。</p>
+  <ul>
+    <li><a href="/#demo">返回首页，体验客户端</a></li>
+    <li><a href="/#install">选择版本并下载</a></li>
+    <li><a href="/faq/">查看常见问题</a></li>
+  </ul>
+</StarlightPage>

@@ -42,6 +42,17 @@ revision: 2026-12-18
 | **`ui-v0.2.0-beta`** | `#78` / `#77` | 全年日、周、月累计热力图（官方日值优先，保留明细与快照），逐笔结算与逐月缴费，设置页的套餐及网关流量对比工具，增量与完整拉取，本地筛选分页、导入导出 | [按账号保存](../reference/webui.md#套餐与账单)，保存与定时查询均需单独开启，被动观测复用状态，手动记录只读所选出口 | 已实现，现网覆盖见[能力矩阵](../compatibility/auth-capabilities.md) |
 | **后续评估** | `#76` | 桌面端与 WebUI「网络网卡」页手动触发多目标只读网络深度诊断（标明探测来自客户端或 WebUI 服务所在环境） | 不主动绕过系统路由/TUN，不提交凭据，严格脱敏展示 | 评估中 |
 
+## 官网与交互演示
+
+[官网维护手册](../operations/website.md)记录开发、构建和发布检查。初版里程碑见[原始记录](https://github.com/UnbalancedCat/ipgw-meta/blob/9bde3e7c1f5ab8e95041ba536723164c81a4fdcf/docs/upgrade/roadmap.md)。
+
+| 范围 | 内容 | 验证边界 |
+|---|---|---|
+| 网站与文档 | Astro、Starlight、Pagefind，按公开版本提供安装包、脚本和中文使用指南 | 本地构建和页面检查 |
+| GUI / WebUI `ui-v0.2.0-beta` | 复用客户端组件，展示桌面、窄屏、账单与历史、托盘和自动重连 | 浏览器合成数据 |
+| CLI / SDK `v1.9.5` | 命令行演示与主窗口共享虚构会话，提供 CLI 安装、保活与 Go SDK 文档入口 | 仅预设命令 |
+| 上线 | GitHub Actions 构建，Cloudflare Pages 分开部署预览站与正式站 | 分别验收项目地址、自定义域名与 HTTPS |
+
 ## 后续备选（未承诺排期）
 
 - `#77` 的 SDK 和 UI 已支持同月快照比较。CLI 的独立 `account snapshot` 和 `account compare` 以及快照文件契约另行排期。

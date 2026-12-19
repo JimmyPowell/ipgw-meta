@@ -1,0 +1,61 @@
+---
+import { BookOpen, List, FileSearch, ChevronDown } from 'lucide-react';
+import SiteFooter from './SiteFooter.astro';
+import HomeEnding from './landing/HomeEnding.astro';
+import Article from './reading/Article.astro';
+import DocumentDemo from './simulator/DocumentDemo.astro';
+import Palette from './search/Palette';
+import './frame.css';
+
+const { hasSidebar, sidebar, toc } = Astro.locals.starlightRoute;
+const headings = toc ? toc.items.flatMap(item => [item, ...item.children]) : [];
+const section = sidebar.find(item => item.type === 'group' &&
+  item.entries.some(child => child.type === 'link' && child.isCurrent));
+---
+<script is:inline>
+  // Set the visitor's preference before any article or landing content paints.
+  try {
+    if (localStorage.getItem('ipgw-motion-off') === '1') document.documentElement.setAttribute('data-motion-off', '');
+  } catch {}
+</script>
+<div class="page">
+  <header class="header"><slot name="header" /></header>
+  {hasSidebar ? (
+    <>
+      <nav class="reading-bar" aria-label="阅读工具">
+        <button aria-expanded="false" aria-controls="library"><BookOpen/>文档目录<ChevronDown/></button>
+        <button aria-expanded="false" aria-controls="chapters"><List/>本页章节<ChevronDown/></button>
+        <button data-find><FileSearch/>查找本文</button>
+      </nav>
+      <div class="reading-layout">
+        <nav id="library" class="reading-side" aria-label="文档目录">
+          {sidebar.map(entry => entry.type === 'group' ?
+            <section>
+              <strong>{entry.label}</strong>
+              {entry.entries.map(link => link.type === 'link' &&
+                <a href={link.href} aria-current={link.isCurrent ? 'page' : undefined}>{link.label}</a>)}
+            </section> :
+            <a href={entry.href} aria-current={entry.isCurrent ? 'page' : undefined}>{entry.label}</a>)}
+        </nav>
+        <div class="reading-body">
+          <div class="reading-category">{section?.label ?? '项目参考'}</div>
+          <slot />
+        </div>
+        <nav id="chapters" class="reading-side" aria-label="本页章节">
+          <button data-find><FileSearch/>查找本文</button>
+          <strong>本页章节</strong>
+          {headings.map(h => <a href={'#' + h.slug} class:list={{ nested: h.depth > 2 }}
+            aria-current={h.slug === '_top' ? 'location' : undefined}>{h.text}</a>)}
+        </nav>
+      </div>
+      <Article />
+      <DocumentDemo />
+    </>
+  ) : <div class="main-frame"><slot /></div>}
+  {hasSidebar ? <SiteFooter /> : Astro.url.pathname === '/' && <HomeEnding><SiteFooter /></HomeEnding>}
+</div>
+<Palette client:load />
+<script>
+  import { bindReadingNavigation } from './navigation';
+  if (document.querySelector('.reading-layout')) bindReadingNavigation();
+</script>

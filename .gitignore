@@ -9,3 +9,7 @@ internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 **/rsrc_windows_*.syso
 **/.ipgw-winres-*/
+/site/node_modules/
+/site/.astro/
+/site/dist/
+/site/public/app-demo/

@@ -1,0 +1,132 @@
+<div class="install-stream" aria-hidden="true">
+  <canvas></canvas>
+  <canvas></canvas>
+</div>
+
+<style>
+  .install-stream { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+  canvas {
+    position: absolute; width: calc(var(--gutter) + clamp(0px, 50% - 32.5rem, 1.75rem));
+    height: 66%; left: 0; top: 26%;
+    mask-image: linear-gradient(to right, black, #000e 57%, transparent);
+  }
+  canvas + canvas {
+    inset: 4% 0 auto auto;
+    mask-image: linear-gradient(to left, black, #000e 57%, transparent);
+  }
+  @media (max-width: 64rem) { canvas { opacity: .72; } }
+</style>
+
+<script>
+  import { warmColours, coolColours } from './signalField';
+
+  // Only the two empty margins allocate pixels. Keep the centre clear at every width.
+  const stream = document.querySelector<HTMLElement>('.install-stream')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const section = stream.parentElement!;
+  let pointer: { x: number; y: number } | undefined;
+  const sides = Array.from(stream.querySelectorAll('canvas'), (canvas, index) => {
+    const colours = (index ? warmColours : coolColours).map(ink => '#' + ink.toString(16).padStart(6, '0'));
+    const ctx = canvas.getContext('2d');
+    let seed = 347 + index;
+    const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+    function grain() {
+      return {
+        x: random(), lane: random(), size: .8 + 1.55 * random() ** 2, speed: 3 + 6 * random(),
+        spread: (random() + random() + random() - 1.5) * (.036 + .31 * random() ** 3),
+        offsetX: 0, offsetY: 0,
+      };
+    }
+    const grains: ReturnType<typeof grain>[] = [];
+    let width = 0, height = 0;
+    return (time: number, dt: number) => {
+      if (!ctx) return false;
+      if (canvas.clientWidth !== width || canvas.clientHeight !== height) {
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+        const scale = Math.min(devicePixelRatio, 2);
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      }
+      ctx.clearRect(0, 0, width, height);
+      const count = Math.min(10000, width * (width < 55 ? 7 : 14));
+      while (grains.length < count) grains.push(grain());
+      const radius = Math.min(210, height * .38, Math.max(80, width * .65));
+      const rect = pointer && canvas.getBoundingClientRect();
+      const mx = pointer && rect ? pointer.x - rect.left : -radius;
+      const my = pointer && rect ? pointer.y - rect.top : -radius;
+      const near = mx > -radius && mx < width + radius && my > -radius && my < height + radius;
+      const ease = dt ? 1 - Math.exp(-dt * 12) : 1;
+      let responding = false;
+      for (let i = 0; i < count; i++) {
+        const p = grains[i];
+        const x = (p.x * width + time * p.speed) % width;
+        const u = x / width;
+        const phase = u * 4 + p.lane * .96 - time * .09 + index * 2.7;
+        const branch = i % 4 === 0;
+        const path = branch ? .095 * Math.sin(phase * 1.54 + .7) : .15 * Math.sin(phase);
+        const y = height * (.49 + path + p.spread + .038 * Math.cos(2.4 * phase + i % 4));
+        // Bend the existing stream around the pointer, carrying the ripple downstream.
+        let tx = 0, ty = 0, influence = 0;
+        if (near) {
+          const dx = x - mx, dy = y - my;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < radius * radius) {
+            const d = Math.sqrt(d2);
+            influence = (1 - d / radius) ** 2;
+            const ripple = Math.sin(dx * .035 - time * 2.2 + p.lane * 3);
+            const push = radius * .29 * influence * (.75 + .45 * p.lane + .2 * ripple);
+            tx = push * ((dx - .48 * dy) / (d + 5) + .28);
+            ty = push * ((dy + .48 * dx) / (d + 5) + .16 * ripple);
+          }
+        }
+        p.offsetX += (tx - p.offsetX) * ease;
+        p.offsetY += (ty - p.offsetY) * ease;
+        responding ||= influence > 0 || Math.abs(p.offsetX) + Math.abs(p.offsetY) > .1;
+        ctx.globalAlpha = ((branch ? .45 : .61) + .32 * influence) * (1 - Math.abs(p.spread) * 1.9);
+        ctx.fillStyle = colours[Math.floor((.76 * u + .24 * p.lane) * colours.length)];
+        ctx.fillRect(x + p.offsetX, y + p.offsetY, p.size, p.size);
+      }
+      return responding;
+    };
+  });
+  let visible = false, frame = 0, last = 0, time = 0, responding = false;
+  function animate(now: number) {
+    frame = requestAnimationFrame(animate);
+    // Keep the original low idle rate. Use smoother frames during interaction and release.
+    if (now - last < (responding ? 1000 / 60 : 50) - 1) return;
+    const dt = Math.min(.08, (now - last) / 1000);
+    last = now;
+    time += dt;
+    responding = false;
+    for (const paint of sides) responding = paint(time, dt) || responding;
+  }
+  function release() { pointer = undefined; }
+  section.addEventListener('pointermove', event => {
+    if (!frame || event.pointerType === 'touch') return;
+    pointer = { x: event.clientX, y: event.clientY };
+  });
+  section.addEventListener('pointerleave', release);
+  section.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
+  window.addEventListener('scroll', release, { passive: true });
+  function sync() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    release();
+    if (!visible || document.hidden) return;
+    sides.forEach(paint => paint(time, 0));
+    if (reduced.matches || document.documentElement.hasAttribute('data-motion-off')) return;
+    last = performance.now();
+    frame = requestAnimationFrame(animate);
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(stream);
+  new ResizeObserver(sync).observe(stream);
+  new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ['data-motion-off'] });
+  reduced.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', sync);
+</script>

@@ -1,0 +1,192 @@
+---
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import MotionToggle from './MotionToggle.astro';
+import { ArrowDown, ArrowUpRight, ChevronDown, Download, Github, Menu, Moon, Sun, Search, X } from 'lucide-react';
+import { repository } from '../../releases';
+import './header.css';
+
+const home = Astro.url.pathname === '/';
+const docs = Astro.locals.starlightRoute.hasSidebar;
+const demo = home ? '#demo' : '/#demo';
+const menus = [
+  {
+    id: 'nav-products', label: '产品', title: '选择你的客户端',
+    action: ['浏览演示', demo],
+    columns: [
+      { title: '客户端', links: [
+        ['桌面客户端', '/getting-started/desktop-gui/'],
+        ['NAS 与 Docker', '/getting-started/web-docker/'],
+        ['命令行工具', '/getting-started/cli/'],
+      ] },
+      { title: '在线体验', links: [
+        ['桌面首页', demo, 'desktop'],
+        ['快控面板', demo, 'tray'],
+        ['命令行演示', demo, 'cli'],
+        ['移动 WebUI', demo, 'mobile'],
+      ] },
+      { title: '常用功能', links: [
+        ['流量热力图', demo, 'heatmap'],
+        ['在线设备', demo, 'devices'],
+        ['自动重连', demo, 'reconnect'],
+      ] },
+    ],
+  },
+  {
+    id: 'nav-guides', label: '使用指南', title: '初次使用 IPGW-Meta',
+    action: ['快速开始', '/getting-started/desktop-gui/'],
+    columns: [
+      { title: '登录与连接', links: [
+        ['选择登录方式', '/guides/auth-methods/'],
+        ['检查网络接口', '/guides/network-and-reconnect/'],
+        ['设置自动重连', '/guides/network-and-reconnect/#按网卡和账号配置自动重连'],
+      ] },
+      { title: '设备与用量', links: [
+        ['管理在线设备', '/guides/devices-and-billing/'],
+        ['查询流量账单', '/guides/devices-and-billing/#查询套餐与历史记录'],
+        ['保存和同步历史', '/guides/devices-and-billing/#保存和自动同步'],
+      ] },
+      { title: '安装与维护', links: [
+        ['升级桌面端', '/getting-started/desktop-gui/#从旧版升级'],
+        ['换机与旧版迁移', '/getting-started/migration/'],
+        ['查看脱敏日志', '/guides/network-and-reconnect/#查看和导出脱敏日志'],
+      ] },
+    ],
+  },
+];
+---
+  <div class="home-nav">
+    <a class="wordmark" href="/" aria-label="IPGW-Meta 首页"><img src="/logo.png" alt="" width="36" height="36" />IPGW-Meta</a>
+    <button id="menu" type="button" aria-controls="home-links" aria-expanded="false" aria-label="菜单"><Menu size={21}/><X size={21}/></button>
+    <nav aria-label="网站导航" id="home-links">
+      {menus.map(({ id, label, title, action, columns }) => (
+        <div class="nav-group">
+          <button type="button" aria-controls={id} aria-expanded="false">{label}<ChevronDown size={15}/></button>
+          <div class="nav-panel" id={id}>
+            <div class="panel-content">
+              <div class="panel-lead">
+                <strong>{title}</strong>
+                <a href={action[1]} data-demo-scene={docs && action[1] === demo ? 'desktop' : undefined}>{action[0]}</a>
+              </div>
+              {columns.map(column => (
+                <div class="panel-links">
+                  <strong>{column.title}</strong>
+                  {column.links.map(([name, href, scene]) =>
+                    <a href={href}
+                      data-scene={home && scene !== 'mobile' ? ({ desktop: 'overview', heatmap: 'account', devices: 'sessions' }[scene] ?? scene) : undefined}
+                      data-demo-scene={docs || scene === 'mobile' ? scene : undefined}
+                    >{name}{scene && <ArrowUpRight size={14}/>}</a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+      <a href="/changelog/">更新日志</a>
+      <a href="/faq/">常见问题</a>
+      <MotionToggle />
+    </nav>
+    <div class="nav-tools">
+      <button type="button" data-open-modal aria-label="搜索" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+        <Search size={18} /><span>搜索</span><kbd>Ctrl K</kbd>
+      </button>
+      <script is:inline>
+        // The header can be usable before the search island has downloaded.
+        (() => {
+          const button = document.querySelector('[data-open-modal]');
+          const pending = new AbortController();
+          const options = { signal: pending.signal };
+          const queue = () => button.setAttribute('aria-busy', 'true');
+          const cancel = () => button.removeAttribute('aria-busy');
+          button.addEventListener('click', queue, options);
+          document.addEventListener('pointerdown', cancel, options);
+          document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' || event.key === 'Tab') cancel();
+          }, options);
+          button.addEventListener('ipgw:palette-ready', () => pending.abort(), { once: true });
+        })();
+      </script>
+      <div hidden><ThemeSelect /></div>
+      <button id="mode" type="button" aria-label="切换明暗主题" title="切换明暗主题"><Sun size={19}/><Moon size={19}/></button>
+      <MotionToggle />
+      <a class="source" href={repository} aria-label="GitHub 仓库" title="GitHub"><Github size={19}/></a>
+      <a class="nav-demo" href={demo} data-demo-scene={docs ? 'desktop' : undefined}>在线体验{docs ? <ArrowUpRight size={16}/> : <ArrowDown size={16}/>}</a>
+      <a class="get-app" href={home ? '#install' : '/#install'} aria-label="下载与安装"><span>下载</span><Download size={16}/></a>
+    </div>
+  </div>
+<script>
+  if (/Macintosh|iPad|iPhone/.test(navigator.userAgent)) document.querySelector('[data-open-modal] kbd')!.textContent = '⌘ K';
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element && event.target.closest<HTMLElement>('[data-demo-scene]');
+    if (!target || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const inMenu = target.closest('.nav-group');
+    if (inMenu) {
+      const opener = matchMedia('(max-width: 960px)').matches ? document.querySelector('#menu') : inMenu.querySelector('button');
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    }
+    window.dispatchEvent(new CustomEvent('ipgw:demo', { detail: target.dataset.demoScene }));
+  });
+  document.querySelector('#mode')?.addEventListener('click', () => {
+    const picker = document.querySelector<HTMLSelectElement>('starlight-theme-select select');
+    if (!picker) return;
+    picker.value = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const links = document.querySelector<HTMLElement>('.home-nav #home-links');
+  if (links) {
+    const menu = document.querySelector<HTMLButtonElement>('.home-nav #menu')!;
+    const compact = matchMedia('(max-width: 960px)');
+    let active: HTMLButtonElement | undefined;
+    let hoverTimer: number;
+    let hovering = false;
+    function show(button?: HTMLButtonElement, hover = false) {
+      clearTimeout(hoverTimer);
+      active?.setAttribute('aria-expanded', 'false');
+      active = button;
+      hovering = hover;
+      active?.setAttribute('aria-expanded', 'true');
+      if (compact.matches && active) links!.scrollTop = 0;
+    }
+    const close = () => { show(); menu.setAttribute('aria-expanded', 'false'); };
+    window.addEventListener('ipgw:close-nav', close);
+    menu.addEventListener('click', () => {
+      if (menu.getAttribute('aria-expanded') === 'true') close();
+      else menu.setAttribute('aria-expanded', 'true');
+    });
+    links.querySelectorAll<HTMLButtonElement>('.nav-group > button').forEach(button => {
+      const group = button.parentElement!;
+      group.addEventListener('pointerenter', e => {
+        if (compact.matches || e.pointerType !== 'mouse') return;
+        clearTimeout(hoverTimer);
+        if (active !== button) hoverTimer = window.setTimeout(() => show(button, true), 130);
+      });
+      group.addEventListener('pointerleave', e => {
+        if (compact.matches || e.pointerType !== 'mouse') return;
+        clearTimeout(hoverTimer);
+        if (!group.querySelector('.nav-panel:focus-within')) hoverTimer = window.setTimeout(() => show(), 160);
+      });
+      button.addEventListener('click', e => show(active === button && !(hovering && e.detail) ? undefined : button));
+      button.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        show(button);
+        group.querySelector('a')?.focus();
+      });
+    });
+    compact.addEventListener('change', close);
+    document.addEventListener('click', e => {
+      if (e.target instanceof Element && !menu.contains(e.target) &&
+          (!links.contains(e.target) || e.target.closest('a'))) close();
+    });
+    document.addEventListener('focusin', e => {
+      if (!links.contains(e.target as Node) && !menu.contains(e.target as Node)) close();
+      else if (!compact.matches && active && !active.parentElement!.contains(e.target as Node)) show();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (active) { active.focus({ preventScroll: true }); show(); }
+      else if (menu.getAttribute('aria-expanded') === 'true') { close(); menu.focus(); }
+    });
+  }
+</script>

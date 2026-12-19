@@ -1,0 +1,116 @@
+/* A preview has no native window handles. The app build never imports this file. */
+header [inert] { opacity: .48; }
+
+/* Only the list contributes to the height reported to the landing page. */
+html:has(.demo-rule-dialog),
+body:has(.demo-rule-dialog) {
+  background: transparent;
+}
+#root:has(.demo-rule-dialog) { overflow: clip; }
+#root > :has(> .demo-reconnect) {
+  --rule-radius: 1.15rem;
+  position: relative;
+  top: var(--list-top, 0);
+  border-radius: var(--rule-radius);
+}
+/* The host paints the frame. Remove only the outer application card's
+   second outline, keeping each rule and the floating editor independent. */
+.demo-reconnect > div:first-child > .bg-card {
+  border: 0;
+  border-radius: var(--rule-radius);
+  box-shadow: none;
+}
+.demo-reconnect > [inert] {
+  position: relative;
+  border-radius: var(--rule-radius);
+  overflow: clip;
+}
+.demo-reconnect > [inert]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / .16);
+  backdrop-filter: blur(4px);
+}
+.demo-rule-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding-inline: .75rem;
+  outline: none;
+}
+.demo-rule-dialog > .fixed {
+  position: static;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+/* The lazy loader uses a native dialog until the rule form is available. */
+body:has(.demo-rule-dialog) .ip-sheet::backdrop { background: transparent; }
+body:has(.demo-rule-dialog) .ip-sheet { margin-block: 0; }
+body:has(.demo-rule-dialog) .ip-sheet,
+.demo-rule-dialog .safe-bottom-sheet {
+  /* Keep the original card centre unless it would clip a control. */
+  translate: 0 clamp(.75rem, calc(var(--rule-center, 50dvh) - 50%), calc(100dvh - 100% - .75rem));
+  max-height: calc(100dvh - 1.5rem);
+  overscroll-behavior: contain;
+  border-radius: .75rem;
+  box-shadow: 0 12px 38px -12px #0004, 0 2px 6px #0001;
+}
+/* Keep the notification dismissible without covering the next rule action. */
+.demo-reconnect > .fixed { bottom: .75rem; pointer-events: none; }
+.demo-reconnect > .fixed button { pointer-events: auto; }
+@media (max-width: 359px) {
+  .demo-reconnect .p-5 { padding: .75rem; }
+}
+
+/* The website draws the camera, clock and gesture bar above this full-bleed viewport.
+   Scroll through the translucent bars, while keeping controls inside the safe area. */
+.phone-preview {
+  --status-height: 12vw;
+  --home-height: 8.75vw;
+}
+.phone-preview .safe-top-bar { padding-top: var(--status-height); }
+/* Keep the blur inside the header. A masked backdrop can end in a hard edge
+   when the browser composites the scaled phone iframe. */
+.phone-preview .safe-top-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+.phone-preview .safe-top-bar .harmony-topbar-bg {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  mask-image: none;
+  background: linear-gradient(
+    var(--background), color-mix(in srgb, var(--background) 65%, transparent) 48%,
+    var(--background) calc(100% - 2.25rem), transparent 98%
+  );
+}
+.phone-preview main {
+  padding-top: calc(var(--status-height) + 4.25rem);
+  padding-bottom: calc(var(--home-height) + 5.5rem);
+  scroll-padding-block: calc(var(--status-height) + 4.25rem) calc(var(--home-height) + 5.5rem);
+  scrollbar-width: none;
+}
+.phone-preview #root::after {
+  content: "";
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  height: calc(var(--home-height) + 3.5rem);
+  pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--background) 92%, transparent));
+}
+.phone-preview main::-webkit-scrollbar { display: none; }
+.phone-preview nav:has(.apple-liquid-dock) {
+  bottom: var(--home-height) !important;
+  width: min(72%, 246px);
+}
+.phone-preview .apple-liquid-dock button { height: 52px; gap: 4px; }
+.phone-preview .apple-liquid-dock svg { width: 24px; height: 24px; }
+.phone-preview .apple-liquid-dock .text-meta { font-size: 13px; }
+.phone-preview .safe-bottom-sheet { padding-bottom: var(--home-height); }
+.phone-preview .demo-qr { top: var(--status-height); }

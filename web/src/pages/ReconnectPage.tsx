@@ -140,7 +140,7 @@ export function ReconnectPage({ app }: { app: AppView }) {
                   <RefreshCw className={`h-3.5 w-3.5 ${triggeringRule === item.rule.id ? "animate-spin" : ""}`} />
                   {item.pause_reason === "reauthorize" ? "重新授权" : "检查并重连"}
                 </Button>
-                {keepAlive.rules.length > 1 && (
+                {keepAlive.rules.length > 1 && !app.protectedRuleIds?.has(item.rule.id) && (
                   <Button
                     size="sm"
                     variant="ghost"

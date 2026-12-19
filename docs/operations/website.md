@@ -1,0 +1,125 @@
+# 官网开发、演示与发布检查
+
+官网位于 `site/`，目标域名为 `https://ipgw.unbalancedcat.cn`。站点使用 Astro、Starlight、React 和 Pagefind，生成静态中文页面。面向用户的任务指南放在 [site/src/content/docs](../../site/src/content/docs/)，协议、配置和命令契约以[仓库文档](../README.md)为准。初版设计和任务分工保留在 [website-dev 首版记录](https://github.com/UnbalancedCat/ipgw-meta/blob/9bde3e7c1f5ab8e95041ba536723164c81a4fdcf/docs/operations/website.md)。
+
+## 本机预览
+
+在仓库根目录使用与工作流一致的 Node.js 24。首次使用或锁文件变化后安装两套依赖。
+
+```sh
+npm --prefix web ci
+npm --prefix site ci
+npm --prefix web run typecheck
+npm --prefix site run typecheck
+npm --prefix site run build
+npm --prefix site run preview -- --host 127.0.0.1
+```
+
+打开预览命令打印的本机地址。完整构建会先生成 `site/public/app-demo/`，再把官网、演示、搜索索引与 CNAME 写入 `site/dist/`。两个目录均不提交。
+
+日常调整首页和文档可用 `npm --prefix site run dev`。首次启动前以及每次修改 `web/` 后运行 `npm --prefix site run build:demo`。站内搜索需要完整构建后预览。
+
+## 全站导航、搜索与阅读
+
+[页面布局](../../site/src/components/Frame.astro)直接使用 Starlight 的文档目录和章节数据。首页与文档共用[顶栏](../../site/src/components/landing/Header.astro)和[页脚](../../site/src/components/SiteFooter.astro)。页脚在整组阅读栏和上下篇链接之后，品牌区链接到 BHKBlog 和 PureEditor。首页在页脚上方单独展示[大号 Logo 和字标](../../site/src/components/landing/HomeEnding.astro)。[原版 IPGW 图标](https://github.com/neucn/ipgw/blob/master/.doc/logo.png)的轮廓和白色中心由 SVG 绘制，保留[原作许可](../../site/public/licenses/ipgw-logo.txt)。向下滚动时从左到右依次显示新版图标、首屏粒子配色和同一基线上的「-Meta」。字标露出 65% 时自动显出完整名称，初始宽度约为最终宽度的 88%。继续下滚到字标底边距视口下沿 80 像素时放大到全宽。向上滚动时保留已经达到的大小，直到字标有一半移出视口下沿才自动收起。可见比例在 50% 和 65% 之间时保持上次状态。关闭动效或浏览器不支持所需特性时直接显示完整的彩色标志。文档在宽屏展示两侧目录，中等宽度将章节移入阅读栏，手机将文档目录也移入阅读栏。新增文档时更新 `site/astro.config.mjs` 的 sidebar，并检查导航、旧章节地址和搜索直达。固定栏总高度由 `--ipgw-sticky-height` 控制。
+
+按 Ctrl/⌘+K 或点搜索胶囊进入[全站面板](../../site/src/components/search/Palette.tsx)。在 [catalog.ts](../../site/src/components/search/catalog.ts) 维护常用入口、意图匹配和章节推荐。Pagefind 在构建时索引正文，浏览器按需加载本站索引。输入「热力图」应优先显示指南，「打开热力图」优先打开演示。命中 FAQ 时先展开回答，再短暂标示匹配位置。查找本文从阅读栏、右栏或命令面板单独进入，保留浏览器自带的 Ctrl/⌘+F。
+
+输入 `> 安装` 可逐级选择产品、系统和架构。方向键切换选项，Enter 确认，Esc 逐级返回。命令面板与首页共用[平台、版本和安装命令](../../site/src/components/landing/installation.ts)。核对「独立 WebUI → Linux ARM64」时比对两处的命令及安装包地址。复制命令、下载安装包都需要访客主动选择，官网不会执行安装脚本。
+
+[文章增强](../../site/src/components/reading/Article.astro)负责独立查找、截图放大、常见问题和更新日志。对照折叠问题的旧链接、长代码复制、窄屏横向滚动和浏览器后退来验收。测试时分别启用正常动效和减少动态效果，检查正文切换时顶栏与目录位置，以及首页功能区首次进入和再次返回时的表现。
+
+[文档截图脚本](../../web/demo-e2e/capture-documents.mjs)从本地构建的离线演示采集九组双倍分辨率截图。预览启动后，在仓库根目录运行 `node web/demo-e2e/capture-documents.mjs 4392`，端口按预览地址调整。脚本固定虚构会话的时间和历史日期，在同一场景切换主题，校验后写入 `site/public/screenshots/`。重新构建后核对正文与放大图是否随站点主题切换，确认快控面板大小、原图缩放与阅读位置稳定。
+
+## 从文档体验客户端
+
+文档中的体验链接保留 `href="/#demo"` 并设置 `data-demo-scene`。可用场景为 `desktop`、`cli`、`mobile`、`tray`、`heatmap`、`devices`、`reconnect`。顶栏、搜索面板与正文共用 `ipgw:demo` 事件。[文档演示](../../site/src/components/simulator/DocumentDemo.astro)首次打开时才加载，关闭时在同一篇文章内暂停保活、模拟扫码，保留终端输出和原文查找位置。重开时按剩余时间继续。刷新或换篇会结束临时终端会话。首页退出全屏后窗口仍在，保活继续运行。
+
+首页多网卡区域只按规则列表实际高度占位。打开编辑器时，透明 iframe 扩展到顶栏下的可见区域，列表仍在原处，模糊限制在卡片内。验收需记录打开和取消前后的卡片高度、后续区块位置及网页滚动位置，并核对矮屏能滚至提交按钮。
+
+## 更新发布版本
+
+1. 首页从[下载清单](../../site/src/download-versions.json)读取 CLI、GUI / WebUI 和 Docker 三个版本。生产构建使用[同步脚本](../../site/scripts/sync-downloads.mjs)的 `--production` 模式。CLI 可独立升级，查询失败时保留已发布版本。UI 以演示代码的 `uiVersion` 为目标，须与更新日志首个 UI 标题一致，Docker 标签取掉 `ui-v` 前缀。首次上线或切换 UI 时，核对 GitHub 公开安装包、脚本、文件大小、上传状态、摘要与同版 `SHA256SUMS`，以及 Docker Hub 的 Linux amd64 和 arm64 镜像。UI 和 Docker 两条发布工作流必须在同一标签对应的提交上成功。任一条件未满足时整站暂缓更新，避免新演示、文章或搜索结果提前上线。首次部署也须验证 CLI。浏览器无需访问版本 API。
+2. [下载与安装](../../site/src/components/landing/Installer.tsx)中的在线命令将脚本和安装目标锁在显示的版本上，同时提供手动下载、校验和离线安装入口。Docker 命令只拉取镜像。首屏的下载入口按系统注明架构，不能可靠识别处理器时由用户在下载区选择。调整发布格式时同步核对各平台的文件名、架构和安装参数，运行 `node --test site/scripts/sync-downloads.test.mjs`。
+3. [演示版本](../../web/src/demo/releases.ts)单独记录实现过的 UI、内置核心和命令行版本。发布新版本时，核对命令和界面变化，同步[快速开始](../../site/src/content/docs/getting-started/)、[使用指南](../../site/src/content/docs/guides/)、[常见问题](../../site/src/content/docs/faq.md)及[更新日志](../../site/src/content/docs/changelog.md)。指南里的版本示例固定，浅色截图使用 `<名称>.png`，配套深色图使用 `<名称>-dark.png`。保留 [原图归档](../assets/screenshots/)。演示状态格式不兼容时递增 `storeKey`。
+
+## 交互演示边界
+
+首页封面、[在线体验](../../site/src/components/simulator/SimulatorShowcase.tsx)和[下载与安装](../../site/src/components/landing/Installer.tsx)各自至少占满顶栏下方一屏，内容超高时可继续自由滚动。顶部导航和首屏的「在线体验」及向下箭头都滚动到演示区。窗口在进入视口时随滚动展开。开启「减少动态效果」或浏览器不支持滚动时间线时直接显示最终布局。
+
+宽屏并排显示命令行、桌面和移动 WebUI。桌面居前，手机和终端底边分别提高约 4% 和 9%。中等宽度默认展示桌面，可在三个视图间切换。高度足够时，桌面按[默认窗口](../../desktop/main.go)的 1040 × 700 比例独占第一排，第二排手机高于终端，终端垂直居中。窄屏默认显示移动 WebUI，可切到桌面或命令行。切换视图保留状态，点击窗口保持原有大小和层级，选中状态由工具栏按钮标识。桌面标题栏四个原生窗口按钮在演示中禁用。快控面板、重置与全屏入口在演示工具栏右侧。搜索「托盘」也能找到快控面板。
+
+首页能完整容纳在线体验时，从上方或下方用鼠标或触控板滚入，演示区会自动对齐顶栏下沿。[滚轮处理](../../site/src/components/simulator/demoWheel.ts)让同一次手势的余量留在网页，反向滚动可中断对齐。到位后，下一次滚动由指针所在的桌面、命令行或移动 WebUI 处理。到达边界或终端没有历史输出时页面保持原位，移出窗口即可滚动官网。若窗口太矮，网页可直接滚过演示区，点击全屏后可在窗口内滚动。触屏直接划过时滚动网页，轻点后在窗口内滑动，点外部或「退出交互」释放。全屏直接操作。手机外框参考 [iPhone 16 Pro Max 机身比例](https://support.apple.com/zh-cn/121032)，440 CSS 像素宽的 WebUI 铺满屏幕。时钟、摄像头、信号与手势条均为装饰。模拟安全区和放大的底部导航仅由[官网演示样式](../../web/src/demo/preview.css)控制。
+
+命令行使用 xterm.js，切换主题或视图保留已有输出、历史和输入草稿。输入 `help` 查看命令。普通命令和拼写错误在编辑时可见，敏感参数及超出预设的账号信息以圆点显示。解析失败的输入会从提示行清除，不写入历史。[解析器](../../site/src/components/simulator/cliParser.ts)只经 MessageChannel 发送校验后的选项。[模拟器](../../web/src/demo/cli.ts)复用同一份虚构网卡、账单、配置和设备数据。配置迁移、导入导出、更新和系统服务限于虚拟文件或预览。点「保活演示」按 15 秒间隔检查示例网卡，用「模拟断线」观察下一轮重连，按 Ctrl+C 停止。重置演示会恢复样本并清空历史。
+
+终端启动时随机选取 `pixel`、`shade` 或 `ascii` 彩色标志，再执行 `ipgw-meta status`。更新 CLI 版本或标志后，从仓库根目录运行 `go run ./site/scripts/refresh-cli-banner.go`，将各终端宽度下的彩色输出同步到 `cliBanner.generated.json`。站点构建直接读取该文件，无需 Go。
+
+[首屏画布](../../site/src/components/landing/Signal.astro)通过[粒子绘制脚本](../../site/src/components/landing/signal.ts)在浏览器本地采样 `site/public/logo.png`。彩色外缘、白色中心和背景粒子在同一张画布中持续流动。指针停留时，附近的粒子会持续响应。离开首屏、隐藏标签页或打开全屏模拟器时暂停。系统开启「减少动态效果」后，粒子与下方的图标波浪静止。标题保持为可选择的 HTML 文字。[预制粒子图](../../site/src/pages/signal-poster.webp.ts)在构建时生成，和实时画布共用采样规则。浏览器优先显示静帧，后台线程准备好数据并画出首帧后，用约 600 毫秒淡入实时画布。[下载区两侧的粒子流](../../site/src/components/landing/InstallStream.astro)随留白宽度调整密度。鼠标悬停时粒子绕开指针并顺流起伏，移开后回到原有轨迹。触屏滑动不触发动效，离屏暂停。
+
+[动画开关](../../site/src/components/landing/MotionToggle.astro)位于桌面顶栏主题按钮旁和手机菜单内。默认跟随系统。手动关闭后浏览器用 `ipgw-motion-off` 记住选择，刷新与跨页时仅展示预制粒子图，停止下载装饰动画并直接完成滚动对齐。重新开启会清除偏好。系统已开启减少动态效果时，开关显示系统状态。开关不改变模拟器的运行状态。
+
+画布按浏览器报告的设备像素比绘制，总像素预算为 3840 × 2160。超过预算时等比缩小绘制尺寸。检查清晰度时，在 100% 缩放下对照半屏和 2560 × 1440 全屏，确认画布内部分辨率与实际显示像素一致。高分屏还需检查 CSS 尺寸与设备像素比的乘积。
+
+品牌名和主标题共用同一字号。单列时，图标、品牌名、标题、说明和操作区均沿首屏中线对齐。首屏底部只有粒子逐渐淡出，向下箭头和第二屏的「在线体验」保持清晰。
+
+首页默认隐藏[动效对比面板](../../site/src/components/landing/MotionPreview.astro)。在首页的浏览器开发者工具控制台使用 [`ipgwMotion`](../../site/src/components/landing/motionSettings.ts)。面板关闭时也能查询或调整参数。
+
+| 控制台命令 | 效果 |
+| --- | --- |
+| `ipgwMotion.debug()` | 切换面板，返回当前是否开启 |
+| `ipgwMotion.debug(true)` | 打开并展开面板 |
+| `ipgwMotion.debug(false)` | 完全关闭面板并释放固定指针，保留本次调整 |
+| `ipgwMotion.get()` | 查看四个参数的当前值 |
+| `ipgwMotion.get('follow')` | 单独查询平流跟随程度 |
+| `ipgwMotion.set({ follow: 80 })` | 只调整跟随程度，立即生效 |
+| `ipgwMotion.set({ speed: 25, sway: 55, follow: 60, radius: 350 })` | 一次调整四个参数 |
+| `ipgwMotion.reset()` | 恢复默认参数并释放固定指针 |
+
+参数使用整数。前三项范围为 0 至 100，半径范围为 0 至 350。字段名或数值有误时整次修改都不生效。滑块和控制台共享当前页面的设置，切换主题或缩放窗口会保留调整。调整不会写入地址或本地存储，刷新后恢复初始值。旧版带 `?motion=wind` 的链接仍可读入四个初始值，面板与固定指针默认关闭。
+
+- 「平流速度」控制所有粒子从左向右移动的速度，默认 25%。设为 0% 可单独观察悬停。
+- 「悬停起伏」默认 55%。平流开启时，指针附近的起伏会随背景粒子向右传递。关闭平流后，粒子仍会在原地轻微起伏。起伏设为 0% 时保留鼠标靠近时的推开效果和移开后的回弹。
+- 「平流跟随」控制悬停起伏随平流向右移动的程度，默认 60%。0% 时单独起伏，25% 对应此前的轻微跟随，100% 最强。拖动时可在图标中央实时预览。平流速度和悬停起伏都大于 0% 时才有跟随效果。
+- 「影响半径」在 0 至 350 像素之间调整悬停范围，默认 350 像素。拖动时，图标中央会临时显示指针和范围圈。设为 0 会关闭指针影响，平流照常运行。
+- 「固定指针」将悬停位置锁在图标中央（`pin=1`），方便拖动滑块时对照效果。
+
+[首页导航](../../site/src/components/landing/Header.astro)的「产品」菜单提供各客户端的安装文档和模拟器入口，「使用指南」菜单链接到具体操作。桌面端可悬停或点击展开，也可以在按钮上按 ↓ 进入菜单。窄屏下先打开菜单，再展开分组。按 Esc 先收起当前分组，再关闭窄屏菜单。调整文档标题时同步核对菜单里的章节链接。
+
+首屏和下方三处功能介绍共用一个模拟器。[图标波浪](../../site/src/components/landing/FeatureWave.astro)仅作装饰，不接收点击或键盘焦点。站内 `#demo` 链接默认滚动到演示区。带 `data-scene` 属性的功能入口会打开对应的全屏场景。`overview`、`cli`、`account`、`sessions`、`reconnect`、`tray` 依次对应首页、命令行、上网明细热力图、在线设备、自动重连和快控面板。可用右上角的关闭按钮或底栏的「退出全屏」返回页面。按 Esc 先收起快控面板，再退出全屏并将键盘焦点交还入口。
+
+下方[热力图、多网卡、快控面板](../../web/src/demo/Features.tsx)均为实时组件。它们与桌面和移动 WebUI 使用同源 iframe，共享当前标签页的虚构会话并通过 BroadcastChannel 同步。日期格保持 14 × 14 CSS 像素。窄屏可在图上按住 Shift 滚动滚轮或用触控板横向浏览。选择日期或统计周期只更新局部图表，点击「查看明细」才将选择带入完整账单。多网卡区域复用客户端的自动重连规则页和编辑弹窗。有线和 WLAN 默认分别绑定 `campus` 和 `lab-nas`，换绑、开关重连或操作快控面板即时同步。官网演示的两条预置规则可编辑、暂停和检查，仅自建规则可删除。刷新时会补回旧会话中缺失的预置规则，若已有启用的规则占用该出口，补回的规则默认关闭。切换主题时检查三个组件及全屏演示。
+
+- [独立入口](../../web/src/demo/main.tsx) 复用正式前端的 `useApplication`、`AppShell` 和 `CompactWindow`。正式应用保留自己的 [App.tsx](../../web/src/App.tsx)，不导入演示入口。
+- [模拟服务](../../web/src/demo/mockServer.ts) 在渲染前接管 fetch 和 EventSource。只允许模拟接口，未知请求在本地失败。示例登录使用预设账号，二维码只含演示标记。短信、个人凭据、真实文件导入和系统窗口操作都不连接真实服务。
+- [历史演示](../../web/src/demo/history.ts) 按校园日期在当前窗口生成样本。教学周周五到周日的模拟用量通常更高，寒暑假保留连续空白日。热力图、趋势、明细和示例 CSV 取自同一组记录。ZIP、跨窗口持久保存及真正的定时拉取需要安装客户端。
+- 所有模拟数据、截图和检查记录遵守 [AGENTS.md](../../AGENTS.md) 的脱敏要求。演示可验证网页交互，不能用于判断校园网登录结果。
+
+## 回归与部署
+
+完成官网构建后，运行 `npm --prefix web test` 和 `npm --prefix web run test:demo`。后者使用 Playwright，在回环地址启动独立预览，拒绝外部请求和抵达服务器的业务 API 请求。可使用已安装的 Chromium，或在 Windows PowerShell 中选择本机 Edge。
+
+```powershell
+$env:IPGW_TEST_BROWSER = 'msedge'
+npm.cmd --prefix web run test:demo
+```
+
+检查深浅色、桌面与窄屏、热力图与账单、设备和重连、终端和快控面板联动、重置与全屏、下载切换、中文搜索。浏览器模拟尺寸与实体手机验证分开记录。修改演示后另行构建正式前端，检查正式资源不含 `ipgw-demo:` 或模拟数据。工作流修改后运行 `actionlint .github/workflows/deploy-site.yml`。
+
+### main 正式环境
+
+[Deploy site](../../.github/workflows/deploy-site.yml) 对官网相关 PR 执行下载选择测试、正式前端构建与演示隔离检查、官网构建及 Chromium 演示回归。PR 不进入生产环境。`main` 的官网相关推送、同仓库发版工作流成功后、每天 UTC 03:23 及手动触发都重新读取最新主线。手动触发可重建相同内容，仍须满足发布条件。
+
+1. 在 Cloudflare Pages 建立独立的 Direct Upload 项目 `ipgw-meta-production`，生产分支为 `main`。GitHub Environment `cloudflare-pages-production` 仅允许 `main` 分支，设置账户变量 `CLOUDFLARE_ACCOUNT_ID` 和仅限目标账户的 Pages 编辑密钥 `CLOUDFLARE_API_TOKEN`。密钥只提供给上传步骤。
+2. 构建从 `https://ipgw-meta-production.pages.dev/download-versions.json` 恢复上次下载清单与源码标记。空项目可能返回 404 或 522，上传前必须经 Cloudflare 确认没有任何部署才能首次发布。已有部署时，核对生产部署独立地址下的清单摘要。若清单丢失、损坏或构建期间被替换，停止发布并检查部署记录。
+3. 先验收项目的 `pages.dev` 地址。核实域名无冲突，再在 Pages 绑定 `ipgw.unbalancedcat.cn`，核对该主机的 DNS 别名指向 `ipgw-meta-production.pages.dev`，等待证书生效。通过 API 绑定域名时还需单独配置 DNS。保留项目原地址供后续读取清单。
+4. 复查 HTTPS、首页和分享标题、静态资源、404、下载清单、安装命令、演示、搜索与深浅色。搜索 TUN、Fake-IP、Clash 或 Mihomo，回车应直达并展开代理超时排障答案。分别记录桌面浏览器、手机模拟视口与真实设备的结果。
+5. 发生异常时先保留运行日志、提交号和部署记录。已有正常生产版本时可在 Pages 回滚到该版本，并在修复主线前暂停生产工作流，避免定时任务再次上线问题版本。预览部署不能作为生产回滚目标。首次上线前保留原 DNS 记录，首次发布的构建产物在 Actions 中保留 14 天。
+
+### website-dev 预览环境
+
+[Website preview](../../.github/workflows/preview-site.yml) 在 `website-dev` 上的官网、前端或预览工作流发生变动时运行。构建使用分支内的下载版本清单，上传时排除正式域名的 `CNAME`，为预览添加 `X-Robots-Tag: noindex, nofollow`。预览链接默认可公开访问，禁止索引不能代替访问控制。
+
+- Cloudflare Pages 使用独立的 Direct Upload 项目 `ipgw-meta-preview`，生产分支设为 `main`。此工作流只向 `website-dev` 上传预览，运行摘要提供稳定的分支链接。无需为首次预览修改正式域名或 DNS。
+- GitHub Environment `cloudflare-pages-preview` 仅允许 `website-dev` 分支部署。环境变量 `CLOUDFLARE_ACCOUNT_ID` 指定目标账户，环境密钥 `CLOUDFLARE_API_TOKEN` 仅需该账户的 Cloudflare Pages 编辑权限。只有上传步骤使用它。更新凭据后可在 Actions 重跑失败的上传任务。
+- 验收时从预览域名根路径进入，检查首页、下载、文档搜索、404 和演示。Pages 会重定向带 `.html` 的地址，须确认 `/app-demo/demo.html?view=mobile` 最终保留视图参数，并能与桌面窗口同步。预览不写入正式站的下载清单。

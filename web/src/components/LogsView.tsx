@@ -37,7 +37,7 @@ export function LogsView({
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const streamRef = useRef<HTMLDivElement | null>(null);
 
   const entries = snapshot?.entries ?? [];
   const filtered = useMemo(() => {
@@ -51,11 +51,17 @@ export function LogsView({
     });
   }, [entries, sourceFilter, query]);
 
+  // At the 500-entry limit new records replace old ones without changing the count.
+  const lastId = filtered.at(-1)?.id;
   useEffect(() => {
-    if (autoScroll && bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [filtered.length, autoScroll]);
+    const stream = streamRef.current;
+    if (!autoScroll || !stream || lastId === undefined) return;
+    // Scroll only this pane. scrollIntoView also moves the page hosting the demo.
+    stream.scrollTo({
+      top: stream.scrollHeight,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, [filtered.length, lastId, autoScroll]);
 
   const recording = Boolean(snapshot?.recording);
   const level: LogLevel = snapshot?.level ?? "info";
@@ -167,7 +173,13 @@ export function LogsView({
       </div>
 
       {/* Log stream (single-line horizontal scroll, no wrapping) */}
-      <div data-no-tab-swipe className="flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-note">
+      <div
+        ref={streamRef}
+        role="region"
+        aria-label="日志列表"
+        data-no-tab-swipe
+        className="flex-1 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-note"
+      >
         {filtered.length === 0 ? (
           <div className="h-full flex items-center justify-center text-muted-foreground text-xs">
             暂无符合条件的日志记录
@@ -195,7 +207,6 @@ export function LogsView({
             ))}
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
     </Card>
   );

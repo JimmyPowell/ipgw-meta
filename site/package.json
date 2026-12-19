@@ -1,0 +1,36 @@
+{
+  "name": "ipgw-meta-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.14.0 || >=22.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build:demo": "npm --prefix ../web run build:demo",
+    "typecheck": "astro sync && tsc --noEmit",
+    "build": "npm run build:demo && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "4.4.2",
+    "@astrojs/starlight": "0.37.7",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "astro": "5.18.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "string-width": "^7.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "sharp": "0.34.5",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.7.3",
+    "vite": "^6.4.1"
+  }
+}

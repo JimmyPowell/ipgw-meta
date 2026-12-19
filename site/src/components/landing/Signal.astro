@@ -1,0 +1,12 @@
+<canvas class="signal" aria-hidden="true"></canvas>
+<img class="signal-logo" src="/logo.png" width="600" height="600" alt="" />
+<img class="signal-poster" src="/signal-poster.webp" width="1000" height="1000" fetchpriority="high" alt="" />
+<script>
+  import { createSignal } from './signal';
+  import { initMotion } from './motionSettings';
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.signal')!;
+  const logo = document.querySelector<HTMLImageElement>('.signal-logo')!;
+  const settings = initMotion(canvas.parentElement!);
+  const ctx = canvas.getContext('2d');
+  if (ctx) createSignal(canvas, ctx, logo, settings);
+</script>

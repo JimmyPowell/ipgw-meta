@@ -32,6 +32,7 @@
 
 ## 维护与验收
 
+- [官网开发、演示与发布检查](operations/website.md)
 - [开发路线图](upgrade/roadmap.md) · [实施状态](upgrade/status.md) · [待办池与发版前检查](upgrade/backlog.md)
 - [发布手册](operations/release.md) · [内部版本记录](upgrade/internal-versions.md) · [历史查询基准](operations/history-read-benchmarks.md)
 - [cli-dev 异机构建与验收（CLI / SDK、GUI、WebUI）](operations/cli-dev-testing.md)
