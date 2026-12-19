@@ -19,20 +19,20 @@ description: 在 Windows、Linux 或 macOS 安装 IPGW-Meta，完成首次登录
 | macOS Apple Silicon | 解压 ZIP，打开 `IPGW-Meta.app`。 |
 | Linux x64 | Debian / Ubuntu 优先用系统包管理器安装 `.deb`。使用 `.tar.gz` 时，解压后运行 `ipgw-gui`。 |
 
-Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。遇到校验不符或系统安全警告时先停止运行，保留系统防护，核对[安装包来源、文件名和校验值](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.1-beta/docs/operations/ui-install.md#选包与校验)。
+Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。遇到校验不符或系统安全警告时先停止运行，保留系统防护，核对[安装包来源、文件名和校验值](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/operations/ui-install.md#选包与校验)。
 
 ### 使用安装脚本
 
 在首页[下载与安装](/#install)选择目标平台，复制在线安装命令到对应的 PowerShell 或 Bash，确认来源后执行。命令会下载并运行所示版本的脚本，脚本会联网下载并校验安装包。
 
-如需先检查脚本，请下载对应系统的安装脚本和同版本的 `SHA256SUMS`。以下以 [ui-v0.2.1-beta](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.1-beta) 为例，在下载目录核对脚本的 SHA-256，匹配后再运行命令。使用其他版本时同步替换版本参数。[离线安装](/faq/#无法访问-github-时如何离线安装)请直接下载对应安装包。
+如需先检查脚本，请下载对应系统的安装脚本和同版本的 `SHA256SUMS`。以下以 [ui-v0.2.2-beta](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.2-beta) 为例，在下载目录核对脚本的 SHA-256，匹配后再运行命令。使用其他版本时同步替换版本参数。[离线安装](/faq/#无法访问-github-时如何离线安装)请直接下载对应安装包。
 
 #### Windows PowerShell
 
 运行 `Get-FileHash -Algorithm SHA256 .\install-ui.ps1` 核对脚本。通过脚本安装后，从「开始」菜单打开 **IPGW-Meta**。
 
 ```powershell
-.\install-ui.ps1 -Version ui-v0.2.1-beta
+.\install-ui.ps1 -Version ui-v0.2.2-beta
 ```
 
 #### Linux 与 macOS
@@ -40,7 +40,7 @@ Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。�
 Linux x64 用 `sha256sum install-ui.sh`，搭载 Apple 芯片的 Mac 用 `shasum -a 256 install-ui.sh` 核对脚本。
 
 ```bash
-bash ./install-ui.sh --version ui-v0.2.1-beta
+bash ./install-ui.sh --version ui-v0.2.2-beta
 ```
 
 Debian / Ubuntu 默认优先通过 APT 安装 `.deb` 包及依赖，程序在 `/usr/bin/ipgw-gui`。没有 APT 时默认解压到 `~/.local/bin`。macOS 从 `~/Applications/IPGW-Meta.app` 打开。
@@ -77,7 +77,7 @@ Linux 可在「设置与安全 → 窗口与启动 → 高级设置」选择托�
 
 升级前先退出旧实例，保留原来的配置和数据目录。升级后在「设置与安全」核对版本、自动重连授权和[账单与历史](/guides/devices-and-billing/#保存和自动同步)。同一出口只保留一份运行中的重连任务。
 
-在「设置与安全 → 版本与安全更新」点击「IPGW-Meta 官网」，桌面端会用系统浏览器打开本站，独立 WebUI 会打开新标签页。没有跳转时，点「复制网址」后粘贴到浏览器。手机端的入口在「系统 → 关于」。在本站演示中点击只会提示「已在官网」。
+在「设置与安全 → 版本与安全更新」点击「IPGW-Meta 官网」，桌面端会用系统浏览器打开 [ipgw-meta.unbalancedcat.cn](https://ipgw-meta.unbalancedcat.cn/)，独立 WebUI 会打开新标签页。没有跳转时，点「复制网址」后粘贴到浏览器。手机端的入口在「系统 → 关于」。在本站演示中点击只会提示「已在官网」。
 
 ![设置与安全页面示例](/screenshots/settings.png)
 

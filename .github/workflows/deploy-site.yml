@@ -3,12 +3,14 @@ name: Deploy site
 on:
   pull_request:
     paths:
+      - "internal/webui/website.txt"
       - "site/**"
       - "web/**"
       - ".github/workflows/deploy-site.yml"
   push:
     branches: [main]
     paths:
+      - "internal/webui/website.txt"
       - "site/**"
       - "web/**"
       - ".github/workflows/deploy-site.yml"
@@ -114,7 +116,7 @@ jobs:
             test -s "$previous" || { echo '::error::No verified release for initial deployment'; exit 1; }
             exit 0
           fi
-          revision=$(git ls-tree HEAD site web .github/workflows/deploy-site.yml | git hash-object --stdin)
+          revision=$(git ls-tree HEAD site web internal/webui/website.txt .github/workflows/deploy-site.yml | git hash-object --stdin)
           jq --arg revision "$revision" '. + {revision: $revision}' site/src/download-versions.json > "$RUNNER_TEMP/publish.json"
           if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && -s "$previous" ]] &&
              diff -q <(jq -Sc . "$previous") <(jq -Sc . "$RUNNER_TEMP/publish.json"); then

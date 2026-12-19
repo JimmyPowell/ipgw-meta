@@ -1,6 +1,6 @@
 import { test, expect } from "./fixture.mjs";
 
-const website = "https://ipgw.unbalancedcat.cn/";
+const website = "https://ipgw-meta.unbalancedcat.cn/";
 const link = page => page.getByRole("link", { name: "IPGW-Meta 官网", exact: true });
 const copy = page => page.getByRole("button", { name: "复制网址", exact: true });
 const openHelp = "desktop/open-help";

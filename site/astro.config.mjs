@@ -4,11 +4,11 @@ import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
-const hostname = readFileSync(new URL('./public/CNAME', import.meta.url), 'utf8').trim();
+const site = readFileSync(new URL('../internal/webui/website.txt', import.meta.url), 'utf8').trim();
 const allowedHosts = ['ipgw-meta-dev.unbalancedcat.cn'];
 
 export default defineConfig({
-  site: `https://${hostname}`,
+  site,
   server: { allowedHosts },
   integrations: [
     react(),

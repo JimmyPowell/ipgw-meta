@@ -20,7 +20,7 @@ func TestHelpDestinations(t *testing.T) {
 	for name, url := range map[string]string{
 		"ipgw_key":  "https://ipgw.neu.edu.cn/ipgw-key/",
 		"cas_reset": "https://pass.neu.edu.cn/tpass/pwd",
-		"website":   "https://ipgw.unbalancedcat.cn/",
+		"website":   "https://ipgw-meta.unbalancedcat.cn/",
 	} {
 		opened = ""
 		w := trendRequest(s, "POST", "/api/v1/desktop/open-help", map[string]string{"target": name})
@@ -30,6 +30,7 @@ func TestHelpDestinations(t *testing.T) {
 	}
 	for _, req := range []map[string]string{
 		{"target": "other"},
+		{"target": "https://ipgw-meta.unbalancedcat.cn/"},
 		{"target": "https://ipgw.unbalancedcat.cn/"},
 		{"target": "website", "url": "https://example.invalid/"},
 	} {

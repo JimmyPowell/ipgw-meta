@@ -26,7 +26,7 @@ test("desktop and mobile website links stay inside the demo", async ({ page, con
     await expect(client.getByText("BETA", { exact: true })).toBeVisible();
     await expect(client.getByText(versions.ui, { exact: true })).toBeVisible();
     const link = client.getByRole("link", { name: "IPGW-Meta 官网", exact: true });
-    await expect(link).toHaveAttribute("href", "https://ipgw.unbalancedcat.cn/");
+    await expect(link).toHaveAttribute("href", "https://ipgw-meta.unbalancedcat.cn/");
     await link.click();
     await expect(client.getByText("已在官网", { exact: true })).toBeVisible();
     await expect(button("复制网址")).toHaveCount(0);

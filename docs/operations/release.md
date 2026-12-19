@@ -55,7 +55,9 @@ git push origin v1.8.2
 
 ## UI 与 Docker 发布
 
-仅发布 UI 补丁时，从最新主线建立集成分支，复查 UI、内核版本和[官网发布条件](website.md)。例如 `ui-v0.2.1-beta` 沿用 `v1.9.5` 内核，只需发布 UI 标签。合并前检查客户端、文档配图、演示与下载清单。合入主线后，官网会等待同一标签和提交的安装包、校验和及双架构镜像验齐，再整体切换。
+仅发布 UI 补丁时，从最新主线建立集成分支，复查 UI、内核版本和[官网发布条件](website.md)。例如 `ui-v0.2.2-beta` 沿用 `v1.9.5` 内核，只需发布 UI 标签。合并前检查客户端、文档配图、演示与下载清单。合入主线后，官网会等待同一标签和提交的安装包、校验和及双架构镜像验齐，再整体切换。
+
+官网换域名时，核对桌面端打开的地址、WebUI 链接、「复制网址」和 GitHub About 的 Website 都指向 [IPGW-Meta 官网](https://ipgw-meta.unbalancedcat.cn/)。从 `ui-v0.2.1-beta` 的旧地址访问，按[旧域名兼容](website.md#旧域名兼容)复核 301 跳转和深链。官网演示内点击入口应只显示「已在官网」。
 
 应用版本来自 `ui-v*` 标签。GUI、独立 WebUI 与 Docker 共用 `internal/webui/version.go` 的内核版本值，内核变更时单独维护该值。自行构建默认显示源码构建标记，有 Git 构建信息时附短提交号。
 
@@ -68,7 +70,7 @@ git push origin v1.8.2
 
 ```sh
 python -B -m unittest discover -s scripts -p 'test_*.py'
-python -X utf8 scripts/render-ui-notes.py ui-v0.2.1-beta
+python -X utf8 scripts/render-ui-notes.py ui-v0.2.2-beta
 ```
 
 按[收尾专项](cli-dev-testing.md#收尾专项)构建并回读 Windows 两个 EXE。无标签构建使用 `dev`，发布构建使用实际 UI 标签。GitHub Release 的预发布判断先去掉 `ui-v` 前缀。Docker 工作流在 UI 标签推送时独立执行，发布前应在 PR 完成镜像构建与版本检查。手动触发 Docker 工作流可能推送镜像，离线验收请勿触发。

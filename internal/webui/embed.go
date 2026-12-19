@@ -11,6 +11,11 @@ import (
 //go:embed all:dist
 var embeddedDist embed.FS
 
+//go:embed website.txt
+var embeddedWebsite string
+
+var projectWebsite = strings.TrimSpace(embeddedWebsite)
+
 func spaFileHandler() http.Handler {
 	sub, err := fs.Sub(embeddedDist, "dist")
 	if err != nil {

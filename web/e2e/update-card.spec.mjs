@@ -52,13 +52,13 @@ for (const mode of ["upgrade", "dev"]) {
 test("an upgrade does not promote history when already enabled", async ({ app, page }) => {
   await app.start({ mode: "upgrade", accounts: ["demo"] });
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("日期选择器");
+  await expect(dialog).toContainText("ipgw-meta.unbalancedcat.cn");
   await expect(dialog.getByRole("button", { name: settings })).toHaveCount(0);
 });
 
 test("only requested history is fetched, folded and deduplicated without replacing local notes", async ({ app, page }) => {
   let requests = 0;
-  const older = { tag_name: "ui-v0.2.0-beta", body: "### 更新内容\n\n- **旧版说明** 新增全年流量热力图" };
+  const older = { tag_name: "ui-v0.2.1-beta", body: "### 更新内容\n\n- **旧版说明** 修复小窗口下的日期选择器显示问题" };
   await app.start({
     mode: "upgrade",
     response(op, request, data) {
@@ -77,23 +77,26 @@ test("only requested history is fetched, folded and deduplicated without replaci
     },
   });
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("日期选择器");
-  await expect(dialog).toContainText("ui-v0.2.1-beta");
+  await expect(dialog).toContainText("ipgw-meta.unbalancedcat.cn");
+  await expect(dialog).toContainText("ui-v0.2.2-beta");
+  await expect(dialog).not.toContainText("日期选择器");
   expect(requests).toBe(0);
   await dialog.getByRole("button", { name: "查看历史版本" }).click();
   await expect(dialog).toContainText("网络不可用");
-  await expect(dialog).toContainText("日期选择器");
+  await expect(dialog).toContainText("ipgw-meta.unbalancedcat.cn");
   await dialog.getByRole("button", { name: "重试" }).click();
   const row = dialog.getByRole("button", { name: older.tag_name });
   await expect(row).toHaveAttribute("aria-expanded", "false");
-  await expect(dialog.getByRole("button", { name: /0\.2\.1-beta/ })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /0\.2\.2-beta/ })).toHaveCount(0);
   await expect(dialog).not.toContainText("旧版说明");
   await row.press("Enter");
   await expect(dialog.locator("strong")).toHaveText("旧版说明");
+  await expect(dialog).toContainText("日期选择器");
   await expect(dialog).not.toContainText("当前在线正文");
   await row.press("Space");
   await expect(row).toHaveAttribute("aria-expanded", "false");
-  await expect(dialog).toContainText("日期选择器");
+  await expect(dialog).toContainText("ipgw-meta.unbalancedcat.cn");
+  await expect(dialog).not.toContainText("日期选择器");
   expect(requests).toBe(2);
 });
 

@@ -15,7 +15,9 @@ npm --prefix site run build
 npm --prefix site run preview -- --host 127.0.0.1
 ```
 
-打开预览命令打印的本机地址。完整构建会先生成 `site/public/app-demo/`，再把官网、演示、搜索索引与 CNAME 写入 `site/dist/`。两个目录均不提交。
+打开预览命令打印的本机地址。完整构建会先生成 `site/public/app-demo/`，再把官网、演示与搜索索引写入 `site/dist/`。两个目录均不提交。生产和预览的自定义域名由 Cloudflare Pages 管理，部署包中不放 `CNAME` 文件。
+
+[官网地址](../../internal/webui/website.txt)只写一行，包含 HTTPS 和末尾的 `/`。Go 桌面端、WebUI、演示与 Astro 在构建时共用该地址。应用打开官网时无需请求 GitHub。上游仓库 CI 比较 GitHub About 中的 Website 和此文件，预览页的 canonical 与分享地址也指向正式站。
 
 日常调整首页和文档可用 `npm --prefix site run dev`。首次启动前以及每次修改 `web/` 后运行 `npm --prefix site run build:demo`。站内搜索需要完整构建后预览。
 

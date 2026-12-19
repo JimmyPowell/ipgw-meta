@@ -486,7 +486,7 @@ func (s *Server) handleDesktopOpenHelp(w http.ResponseWriter, r *http.Request) {
 	targets := map[string]string{
 		"cas_reset": "https://pass.neu.edu.cn/tpass/pwd",
 		"ipgw_key":  "https://ipgw.neu.edu.cn/ipgw-key/",
-		"website":   "https://ipgw.unbalancedcat.cn/",
+		"website":   projectWebsite,
 	}
 	if err := decodeJSONBody(r, &req); err != nil || targets[req.Target] == "" {
 		writeErrorJSON(w, 400, "invalid_argument", "请选择支持的帮助页面", false)

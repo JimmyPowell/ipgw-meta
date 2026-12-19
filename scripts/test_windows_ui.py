@@ -16,7 +16,7 @@ class VersionTest(unittest.TestCase):
         source = (helper["ROOT"] / "internal/webui/version.go").read_text(encoding="utf-8")
         dev = re.search(r'const DevUIVersion = "([^"]+)"', source)[1]
         self.assertEqual(fields("dev"), (dev.split("-")[0] + ".0", dev + "-dev"))
-        self.assertEqual(fields("ui-v0.2.1-beta"), ("0.2.1.0", "0.2.1-beta"))
+        self.assertEqual(fields("ui-v0.2.2-beta"), ("0.2.2.0", "0.2.2-beta"))
         self.assertEqual(fields("ui-v1.12.65535"), ("1.12.65535.0", "1.12.65535"))
 
     def test_invalid_or_ambiguous_versions(self):
@@ -26,7 +26,7 @@ class VersionTest(unittest.TestCase):
                 helper["version_fields"](tag)
 
     def test_embedded_resources(self):
-        numeric, label = "0.2.1.0", "0.2.1-beta"
+        numeric, label = "0.2.2.0", "0.2.2-beta"
         for name, package in helper["PACKAGES"].items():
             with self.subTest(name=name), TemporaryDirectory() as tmp:
                 folder = Path(tmp)

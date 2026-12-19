@@ -7,6 +7,18 @@ description: 查看桌面客户端与 WebUI 的 ui-v 版本，以及命令行客
 
 ## 桌面客户端与 WebUI
 
+### ui-v0.2.2-beta
+
+2026-12-20 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.2-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)
+
+桌面端和 WebUI 的「IPGW-Meta 官网」入口及「复制网址」已改用 [ipgw-meta.unbalancedcat.cn](https://ipgw-meta.unbalancedcat.cn/)。旧版客户端和书签中的 `ipgw.unbalancedcat.cn` 会自动跳转到新地址。内置协议内核仍为 `v1.9.5`。
+
+以下官网改进无需升级客户端。
+
+- 页面还在加载时点击搜索，搜索框就绪后会自动打开，无需再点一次。
+- 缩窄窗口后切回[命令行演示](/#demo)，标志会按当前宽度重新排版，已输入的命令和输出会保留。
+- [下载与安装](/#install)的背景粒子可以从内容下方流过，手机窄屏也能保持平稳的节奏。
+
 ### ui-v0.2.1-beta
 
 [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.1-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)

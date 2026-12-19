@@ -5,6 +5,7 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json* ./
 RUN npm ci
 COPY web/ ./
+COPY internal/webui/website.txt /src/internal/webui/website.txt
 RUN npm run build
 
 FROM golang:1.27-alpine AS go-builder

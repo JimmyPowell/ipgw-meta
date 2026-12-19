@@ -4,6 +4,7 @@ on:
   push:
     branches: [website-dev]
     paths:
+      - "internal/webui/website.txt"
       - "site/**"
       - "web/**"
       - ".github/workflows/preview-site.yml"

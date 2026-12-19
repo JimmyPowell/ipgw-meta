@@ -79,7 +79,7 @@ func TestAuthStatusBuildMetadata(t *testing.T) {
 		bundledIntro bool
 	}{
 		{name: "UI release", version: "ui-v0.1.15-beta", revision: "0123456789ab"},
-		{name: "previous release", version: "ui-v0.2.0-beta"},
+		{name: "previous release", version: "ui-v0.2.1-beta"},
 		{name: "bundled release", version: bundledUITag, bundledIntro: true},
 		{name: "local dev build", version: "dev", sourceBuild: true, revision: "0123456789ab"},
 		{name: "branch build without revision", version: "main", sourceBuild: true},

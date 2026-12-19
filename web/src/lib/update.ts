@@ -1,7 +1,5 @@
 import type { AuthStatus, DualUpdateCheckResult } from "./api";
 
-export const projectWebsite = "https://ipgw.unbalancedcat.cn/";
-
 export function uiVersion(auth: AuthStatus | null) {
   const isDev = !!auth && /^(?:dev(?:-|$)|$)/.test(auth.version.trim());
   const versionText = isDev

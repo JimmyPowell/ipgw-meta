@@ -3,7 +3,7 @@ import { ArrowUpRight, Copy, Download, RefreshCw, Sparkles } from "lucide-react"
 import { Badge, Button, Card } from "../components/ui";
 import { type AppView } from "../app/useApplication";
 import { api } from "../lib/api";
-import { projectWebsite } from "../lib/update";
+import { projectWebsite } from "../lib/website";
 
 export function VersionCard({ app }: { app: AppView }) {
   const {

@@ -5,7 +5,7 @@ import type {
 } from "../lib/api";
 import { uiVersion as version, bundledCoreVersion as core_version, storeKey } from "./releases";
 import { ruleNeedsGrant } from "../lib/keepalive";
-import { projectWebsite } from "../lib/update";
+import { projectWebsite } from "../lib/website";
 import { archiveHistory, demoUsage, historyRoute } from "./history";
 import type { DemoCliContext } from "./cli";
 import { InvalidInput } from "./errors";
@@ -415,6 +415,7 @@ function route(s: State, method: string, path: string, query: URLSearchParams, b
     case "GET /update/changelog": return {
       current_version: version, last_seen_version: version, should_show_whats_new: false,
       releases: [
+        { tag_name: "ui-v0.2.1-beta", body: "新增官网入口，统一手机版本标识，修复小窗口日期选择器遮挡和日志达到 500 条后停止跟随的问题。" },
         { tag_name: "ui-v0.2.0-beta", body: "新增全年流量热力图、结算趋势和月度缴费统计，可按账号管理账单历史。" },
         { tag_name: "ui-v0.1.16-beta", body: "移动端支持左右滑动切换同组页面。" },
       ],
