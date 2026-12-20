@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 import { test as base, expect } from "@playwright/test";
 import downloads from "../../site/src/download-versions.json" with { type: "json" };
@@ -479,7 +480,7 @@ test("narrow reconnect editor keeps switching off until granted and confirms bef
 
 test.describe("touch interaction", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-  async function swipe(cdp, shell, direction = 1) {
+  async function swipe(cdp, shell, { direction = 1, holdBeforeRelease = false } = {}) {
     const { x, y, width, height } = await shell.boundingBox();
     const start = y + height * (direction > 0 ? .65 : .35);
     const touch = (type, dy) => cdp.send("Input.dispatchTouchEvent", {
@@ -487,6 +488,11 @@ test.describe("touch interaction", () => {
     });
     await touch("touchStart", 0);
     for (const dy of [35, 70, 105]) await touch("touchMove", dy);
+    if (holdBeforeRelease) {
+      // End the drag at low velocity so the next tap doesn't just stop a fling.
+      await delay(150);
+      await touch("touchMove", 106);
+    }
     await touch("touchEnd");
   }
 
@@ -507,10 +513,11 @@ test.describe("touch interaction", () => {
     await expect(network.locator("html")).toHaveCSS("color-scheme", "dark");
     await expect(network.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const cdp = await page.context().newCDPSession(page);
-    await swipe(cdp, panel);
+    await swipe(cdp, panel, { holdBeforeRelease: true });
     await expect.poll(() => panel.evaluate(node => node.scrollTop)).toBeGreaterThan(30);
     expect(await page.evaluate(() => scrollY)).toBe(initial);
     await button(panel, "取消").tap();
+    await expect(panel).toBeHidden();
     await expect(add).toBeFocused();
     expect(await page.evaluate(() => scrollY)).toBe(initial);
     await swipe(cdp, add);
@@ -556,7 +563,7 @@ test.describe("touch interaction", () => {
     const last = await row();
     const cdp = await page.context().newCDPSession(page);
     const before = await page.evaluate(() => scrollY);
-    await swipe(cdp, content, -1);
+    await swipe(cdp, content, { direction: -1 });
     await expect.poll(row).toBeLessThan(last);
     expect(await page.evaluate(() => scrollY)).toBe(before);
     await button(page, "退出交互").tap();
@@ -1298,12 +1305,19 @@ for (const width of [1360, 320]) {
       const output = terminal.locator(".xterm-accessibility-tree");
       const json = button(terminal, "--json");
       const input = terminal.locator("textarea.xterm-helper-textarea");
+      const openTerminal = async () => {
+        await button(page, "命令行").click();
+        await expect(simulator).toHaveAttribute("data-active", "cli");
+        // The toolbar can be visible while xterm pauses rendering below the fold.
+        const screen = terminal.locator(".xterm-screen");
+        await screen.scrollIntoViewIfNeeded();
+        await expect(screen).toBeInViewport();
+      };
       if (width === 320) {
         await expect(page.locator(".phone-window")).toBeVisible();
         await expect(terminal).toBeHidden();
       }
-      await button(page, "命令行").click();
-      await expect(simulator).toHaveAttribute("data-active", "cli");
+      await openTerminal();
       if (width === 320) await expect(page.locator(".desktop-window")).toBeHidden();
       await button(terminal, "account").click();
       await expect(output).toContainText("Online Sessions");
@@ -1316,8 +1330,7 @@ for (const width of [1360, 320]) {
       await expect(site.locator("main")).toContainText("手机");
       if (width === 320) await expect(terminal).toBeHidden();
       await expect(output).toBeAttached();
-      await button(page, "命令行").click();
-      await expect(simulator).toHaveAttribute("data-active", "cli");
+      await openTerminal();
       await expect(json).toHaveAttribute("aria-pressed", "true");
       await expect(output).toContainText("Online Sessions");
       // Recall the prior command and execute it again, this time in JSON mode.
@@ -1328,7 +1341,7 @@ for (const width of [1360, 320]) {
 
       await button(page, "重置演示").click();
       await expect(simulator).toHaveAttribute("data-active", width === 320 ? "mobile" : "desktop");
-      await button(page, "命令行").click();
+      await openTerminal();
       await expect(json).toHaveAttribute("aria-pressed", "false");
       await expect(output).toContainText("Username");
       await expect(output).not.toContainText("online_session_count");
