@@ -5,6 +5,8 @@ description: 查看桌面客户端与 WebUI 的 ui-v 版本，以及命令行客
 
 [桌面端和 WebUI](#桌面客户端与-webui) 使用 `ui-v*` 测试版，Docker 镜像跟随界面版本。[命令行和 Go SDK](#命令行-cli-与-go-sdk) 使用 `v1.x` 稳定版。日期按北京时间列出，[全部版本与下载](https://github.com/UnbalancedCat/ipgw-meta/releases)可在 GitHub 查看。
 
+**官网更新**　手机菜单中的「更新日志」和「常见问题」已分行显示。升级后短命令仍指向旧程序时，可按[CLI 安装指南](/getting-started/cli/#升级后仍显示旧版本)检查路径。这两项网站更新无需下载新客户端。
+
 ## 桌面客户端与 WebUI
 
 ### ui-v0.2.2-beta

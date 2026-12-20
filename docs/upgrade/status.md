@@ -17,8 +17,10 @@
 | v1.7.1 安全依赖与构建环境更新 | 已发布 [`v1.7.1`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.7.1) | 升级 Go 1.27、依赖及 CI 构建环境 |
 | v1.8.0 CLI 与共享应用层 | 已发布 [`v1.8.0`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.8.0) | `profile edit`、`doctor [--probe]`、`logout --all`、`logo`，以及出口绑定、换号策略与凭据提交加固 |
 | v1.8.2 CLI 安装与更新 | 已发布 [`v1.8.2`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.8.2) | 识别并升级受管 CLI 安装、修复 Windows 旧入口不一致、保留共享目录，并按 CLI 标签生成源码构建版本 |
-| v1.9.5 CLI / SDK | 功能与自动化回归完成 | 业务拒绝帮助编号、单次网关诊断、无凭据 Profile 迁移、前台保活和出口互斥。Windows 双向互斥已有指定构建的记录，Linux SSH 仍为 `live_unverified` |
+| v1.9.5 CLI / SDK | 已发布 | 业务拒绝帮助编号、单次网关诊断、无凭据 Profile 迁移、前台保活和出口互斥。Windows 双向互斥已有指定构建的记录，Linux SSH 仍为 `live_unverified` |
 | ui-v0.2.0-beta 桌面 GUI 与无头 WebUI | 公开测试版范围 | 内置 `v1.9.5`，包括重连与恢复、网关凭据引导、全年热力图、缴费和结算图、流量对比、可选本机历史及自动同步。具体覆盖见[内部验证记录](internal-versions.md)。应用更新检查仅查询 UI 发布线 |
+| ui-v0.2.1-beta 与 ui-v0.2.2-beta | 已发布 | 日历修复与官网入口随 `ui-v0.2.1-beta` 提供。`ui-v0.2.2-beta` 改用[新官网](https://ipgw-meta.unbalancedcat.cn/)，内核沿用 `v1.9.5`。见[更新日志](../../site/src/content/docs/changelog.md) |
+| [BL-058 至 BL-061](backlog.md#待办总览) | 源码修复 | 官网窄屏菜单随站点部署生效。安装路径提示和分发模式帮助随下次 CLI 发布提供，独立 WebUI 的构建信息检查用于后续打包。既有标签和安装包保持不变 |
 
 完整路线图见 [1.x Roadmap](roadmap.md)，能力矩阵见 [认证能力矩阵](../compatibility/auth-capabilities.md)，历史复核步骤见 [`v1.3.0` 现网验收清单](../operations/daytime-verification-checklist.md)。
 

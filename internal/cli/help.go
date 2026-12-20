@@ -52,6 +52,14 @@ func (r commandRuntime) palette() palette {
 	return newPalette(r.isTTY, r.render.mode)
 }
 
+func printLauncherCommands(w io.Writer, p palette) {
+	renderHelpSection(w, p, "Launcher (ipgw 分发器):", []helpEntry{
+		{Left: "ipgw mode [show]", Right: "查看当前模式及其来源"},
+		{Left: "ipgw mode set <meta|legacy>", Right: "设置默认模式，写入 launcher.yaml"},
+		{Left: "ipgw help mode", Right: "查看模式优先级和用法"},
+	})
+}
+
 func (r commandRuntime) printMetaCommandHelp(topic string) {
 	w := r.render.out
 	p := r.palette()
@@ -245,7 +253,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		r.printBanner()
 	}
 	_, _ = fmt.Fprintf(w, "%s\n  ipgw-meta [global flags] <command> [command flags]\n", p.bold("Usage:"))
-	_, _ = fmt.Fprintln(w, "\n东北大学校园网现代 CLI 客户端（无参数默认只读查询 status；使用 'ipgw mode' 切换默认分发模式）。")
+	_, _ = fmt.Fprintln(w, "\n东北大学校园网现代 CLI 客户端（无参数默认只读查询 status）。")
 
 	renderHelpSection(w, p, "Gateway Commands (网关认证):", []helpEntry{
 		{Left: "status", Right: "查询当前在线状态（无参数默认行为）"},
@@ -265,6 +273,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		{Left: "update [--check] [-y]", Right: "检查或原子更新至最新正式版（SHA-256 校验与失败回滚）"},
 		{Left: "help [command]", Right: "查看全局或指定子命令帮助"},
 	})
+	printLauncherCommands(w, p)
 	renderHelpSection(w, p, "Global Flags:", []helpEntry{
 		{Left: "--profile <NAME>", Right: "选择已保存的 profile（省略时使用默认账号）"},
 		{Left: "--bind-ip <IPv4>", Right: "覆盖本次请求的出站 IPv4 地址"},
@@ -337,6 +346,7 @@ func (r commandRuntime) printLegacyCommandHelp(topic string) {
 		{Left: "config", Right: "兼容配置子命令（建议使用 ipgw-meta profile）"},
 		{Left: "help [command]", Right: "查看全局或子命令帮助"},
 	})
+	printLauncherCommands(w, p)
 	renderHelpSection(w, p, "Global Flags:", []helpEntry{
 		{Left: "--profile <NAME>", Right: "选择已保存的 profile"},
 		{Left: "--bind-ip <IPv4>", Right: "指定出站 IPv4 地址"},

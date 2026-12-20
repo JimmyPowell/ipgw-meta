@@ -1,13 +1,13 @@
 ---
 plan_id: IPGW-META-1X
-revision: 2026-12-18
+revision: 2026-12-21
 ---
 
 # IPGW-Meta 1.x 完整 Roadmap
 
 [公开发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)区分 CLI / SDK 和 UI 两条版本线。下表记录各版本实现范围。实际下载以发布列表为准。
 
-- **v1.9.5** 包含前台保活、配置迁移与网关诊断。**ui-v0.2.0-beta** 内置同版内核，涵盖从 `ui-v0.1.16-beta` 以来的用户可见变化。
+- **v1.9.5** 包含前台保活、配置迁移与网关诊断。**ui-v0.2.2-beta** 内置同版内核，使用[新官网](https://ipgw-meta.unbalancedcat.cn/)地址。后续安装器提示、分发模式帮助和 WebUI 打包修复见[实施状态](status.md)。
 - [内部验证版本](internal-versions.md) `0.1.17-beta` 至 `0.1.23-beta` 用于为回归结果定位代码。桌面侧栏、Windows 资源和更新说明见[收尾专项](../operations/cli-dev-testing.md#收尾专项)。
 - **v1.10** 继续独立开发 TUI。本轮的命令行入口、脚本用法和交互边界见 [CLI 参考](../reference/cli.md)。
 
@@ -49,7 +49,7 @@ revision: 2026-12-18
 | 范围 | 内容 | 验证边界 |
 |---|---|---|
 | 网站与文档 | Astro、Starlight、Pagefind，按公开版本提供安装包、脚本和中文使用指南 | 本地构建和页面检查 |
-| GUI / WebUI `ui-v0.2.0-beta` | 复用客户端组件，展示桌面、窄屏、账单与历史、托盘和自动重连 | 浏览器合成数据 |
+| GUI / WebUI `ui-v0.2.2-beta` | 复用客户端组件，展示桌面、窄屏、账单与历史、托盘和自动重连 | 浏览器合成数据 |
 | CLI / SDK `v1.9.5` | 命令行演示与主窗口共享虚构会话，提供 CLI 安装、保活与 Go SDK 文档入口 | 仅预设命令 |
 | 上线 | GitHub Actions 构建，Cloudflare Pages 分开部署预览站与正式站 | 分别验收项目地址、自定义域名与 HTTPS |
 

@@ -71,7 +71,7 @@ test("FAQ retains deep links, independent answers, same-anchor navigation and mo
   const shared = "宿舍路由器或多设备环境下如何避免误踢或断网";
   await page.goto("/faq/#" + encodeURIComponent(offline));
   await expect(page.locator(body + " h2")).toHaveCount(5);
-  await expect(page.locator(".ipgw-question")).toHaveCount(15);
+  await expect(page.locator(".ipgw-question")).toHaveCount(16);
   const install = question(page, offline);
   await expect(install).toHaveAttribute("aria-expanded", "true");
   await expect(install).toBeInViewport();
@@ -95,6 +95,21 @@ test("FAQ retains deep links, independent answers, same-anchor navigation and mo
     const copy = el.closest("figure").querySelector(".copy button");
     return copy.getBoundingClientRect().bottom <= el.getBoundingClientRect().top;
   })).toBe(true);
+  await noOverflow(page);
+});
+
+test("the mobile upgrade FAQ links to the CLI path checks", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/faq/");
+  const upgrade = question(page, "升级后为什么-ipgw--v-仍显示旧版本");
+  await upgrade.click();
+  await expect(upgrade).toHaveAttribute("aria-expanded", "true");
+  await noOverflow(page);
+  await page.locator(body).getByRole("link", { name: "升级后仍显示旧版本", exact: true }).click();
+  await expect(page).toHaveURL("/getting-started/cli/#" + encodeURIComponent("升级后仍显示旧版本"));
+  await expect(page.locator("h3#升级后仍显示旧版本")).toBeInViewport();
+  await expect(page.locator(body).getByText("Get-Command ipgw -All", { exact: true })).toBeVisible();
+  await expect(page.locator(body).getByText("command -v ipgw", { exact: true })).toBeVisible();
   await noOverflow(page);
 });
 

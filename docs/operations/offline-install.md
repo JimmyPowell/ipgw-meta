@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-12-18
+revision: 2026-12-21
 ---
 
 # 离线安装规范
@@ -29,7 +29,7 @@ bash "$bundle_dir/install.sh" --bundle "$bundle_dir/$archive" --bundle-sha256 "$
   --version v1.9.5 --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
 ```
 
-安装位置必须对执行安装器的用户可写。使用默认系统路径 `/usr/local/lib/ipgw-meta` 与 `/usr/local/bin` 时，以 `sudo bash` 执行脚本并省略两个目录参数。Unix 安装器仅提示缺少的 `PATH` 条目。个人安装后可在 shell 启动文件中添加 `export PATH="$HOME/.local/bin:$PATH"`。
+安装位置必须对执行安装器的用户可写。使用默认系统路径 `/usr/local/lib/ipgw-meta` 与 `/usr/local/bin` 时，以 `sudo bash` 执行脚本并省略两个目录参数。个人安装后可在 shell 启动文件中添加 `export PATH="$HOME/.local/bin:$PATH"`。
 
 在 macOS 上，归档和自定义安装路径须使用无符号链接的绝对路径，例如用 `/private/tmp` 代替 `/tmp`。若下载的安装器拒绝默认临时目录，把命令中的 `bash` 改为 `TMPDIR=/private/tmp bash`，系统安装则用 `sudo env TMPDIR=/private/tmp bash`。在线管道安装同样可在管道右侧指定该目录。
 
@@ -44,6 +44,17 @@ $sha256 = (Select-String -LiteralPath (Join-Path $bundleDir 'SHA256SUMS') -Patte
 ```
 
 归档、临时目录和安装目录须位于本地固定磁盘，且路径上不能有 junction 或其他 reparse point。自定义 `-InstallRoot` 与 `-BinDir` 须位于同一卷。用 `Get-ExecutionPolicy -List` 查看 PowerShell 脚本策略。若下载的 `.ps1` 被阻止，请核对来源和 SHA-256，遵循本机策略或联系管理员。不要关闭系统防护。
+
+## 从 v0.1.x 升级后仍显示旧版本
+
+旧版 `ipgw update` 无法识别新版三入口归档。请用同一版本的新安装脚本和归档完成安装。使用已发布的 `v1.9.5` 脚本时，请重新打开终端并手动检查路径，尤其是旧入口仍在 `PATH` 中的情况。
+
+本仓库的安装脚本在安装提交后检查当前环境。若另一个 `ipgw` 优先于新入口，会提示 `PATH shadowing` 并列出两条路径。这个提示随下次 CLI 发布提供。安装器不会执行旧程序、删除旧配置或替你重排已有路径。使用 `sudo` 时，安装进程看到的 `PATH` 可能与日常终端不同。
+
+- **Windows**　用 `Get-Command ipgw -All` 查看顺序。如果首先命中 `%USERPROFILE%\.ipgw\bin\ipgw.exe`，请在用户环境变量中把 `%LOCALAPPDATA%\IPGW-Meta\bin` 移到旧目录前面。也可以只移除用户 `Path` 中的旧条目 `%USERPROFILE%\.ipgw\bin`，保留 `%USERPROFILE%\.ipgw` 下的配置。
+- **Linux 和 macOS**　用 `command -v ipgw` 查看实际路径。如果首先命中旧版 `/usr/local/bin/ipgw`，而新入口在 `~/.local/bin`，运行 `export PATH="$HOME/.local/bin:$PATH"`，并在常用 shell 的启动文件中保存该设置。
+
+自定义安装请使用实际指定的入口目录。重新打开终端，核对路径后再运行 `ipgw -V` 和 `ipgw-meta -V`，两者都应显示目标版本。如果版本一致但仍按旧命令工作，请用 `ipgw mode` 查看[分发模式](../reference/cli.md#分发模式与帮助)，需要时用 `ipgw mode set meta` 切换。
 
 ## 旧版 Windows 安装迁移与恢复
 

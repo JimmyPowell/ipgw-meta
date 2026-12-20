@@ -41,6 +41,8 @@ native-install       (六平台原生安装与回滚覆盖：三平台完整套�
 
 下列为常规流程。对应版本的现网记录与验收安排见[联合清单](v1.9-cli-verification.md#release-195)。
 
+在隔离目录中分别让旧版和新版 `ipgw` 排在 `PATH` 首位。核对旧版优先时安装成功并报告实际命中的程序和预期入口，新版优先时无误报。保留原配置，按[升级排障步骤](offline-install.md#从-v01x-升级后仍显示旧版本)确认三入口版本。分别在 `meta` 和 `legacy` 下核对顶层帮助、`ipgw help mode`、`ipgw mode --help` 与 [JSON 输出](../reference/json-cli.md#分发器帮助)。
+
 1. 确保变更已通过 PR 合入受保护的 `main`，且 CI 与原生安装检查全部通过。
 2. 维护者在校园网环境对拟发布提交复核有线和 Wi-Fi 的登录、查询、注销、网关 QR、Gateway Key、网关主动短信及 `:8800` 密码主路径。留存提交或构建、平台、网络、方法、时间、脱敏结果与身份匹配记录。记录格式可参考 [v1.3.0 历史现网验收清单](daytime-verification-checklist.md)。
 3. 维护者为 `main` 上通过验证的提交创建并推送带签名的版本 tag，以已发布的 `v1.8.2` 为语法示例，勿重建已有标签。
@@ -63,6 +65,12 @@ git push origin v1.8.2
 
 - **GitHub Release `ui-v*`**。`.github/workflows/release-gui.yml` 共用一份构建后的前端，打包桌面 GUI、独立 `ipgw-web`、UI 安装脚本及 `SHA256SUMS`。带预发布后缀的 tag 发布为 GitHub prerelease，例如 [`ui-v0.1.16-beta`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.1.16-beta)。
 - **Docker `linux/amd64` / `linux/arm64`**。`.github/workflows/release-web-docker.yml` 在 `ui-v*` tag 推送时构建镜像，并发布到 GHCR `ghcr.io/unbalancedcat/ipgw-meta/ipgw-web` 及已配置发布凭据时的 Docker Hub `unbalancedcat/ipgw-meta`。预发布 tag 去掉 `ui-v` 前缀后用作固定镜像 tag（例如 `0.1.16-beta`），同时更新 `beta`。正式发布更新完整版本、次版本和 `latest`。镜像还带有 `sha-<短提交>`，无发布 tag 的手动构建使用 `edge`。手动重发时应选择与输入 `release_tag` 对应的运行 ref。见 [Docker 部署说明](../dockerhub.md)。
+
+### 独立 WebUI 构建信息
+
+[UI 构建工作流](../../.github/workflows/release-gui.yml)在 `RUNNER_TEMP` 下创建独立的暂存和归档目录，避免上一平台的产物进入下一次 Go 构建的工作区状态。上传步骤读取本次生成的归档目录。
+
+对 Linux amd64、Linux arm64、macOS arm64 和 Windows amd64 的 `ipgw-web` 逐个运行 `go version -m`。`vcs.revision` 必须等于 `git rev-parse "${GITHUB_SHA}^{commit}"` 的结果，且 `vcs.modified=false`。任一项不符立即中止。复核已下载的归档时，用标签所指提交比对。`ui-v0.2.2-beta` 既有包的标记差异见 [BL-058](../upgrade/backlog.md#bl-058-连续打包导致后续平台的-go-构建信息误标-vcsmodifiedtrue)。
 
 ## UI 发布前离线校验
 

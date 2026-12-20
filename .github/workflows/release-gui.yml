@@ -233,16 +233,22 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Cross-compile & package ipgw-web
+        id: packages
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/web-out
+          # Go records untracked files from earlier targets in vcs.modified.
+          ROOT=$(mktemp -d "$RUNNER_TEMP/ipgw-web.XXXXXXXX")
+          OUT="$ROOT/web-out"
+          mkdir "$OUT"
+          echo "dir=$OUT" >> "$GITHUB_OUTPUT"
+          COMMIT=$(git rev-parse "${GITHUB_SHA}^{commit}")
           LDFLAGS="-s -w -X main.version=${UI_VERSION}"
 
           for target in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
             GOOS="${target%/*}"
             GOARCH="${target#*/}"
-            STAGE="dist/stage-${GOOS}-${GOARCH}"
+            STAGE="$ROOT/stage-${GOOS}-${GOARCH}"
             mkdir -p "$STAGE"
             BIN="ipgw-web"
             if [[ "$GOOS" == "windows" ]]; then
@@ -253,18 +259,25 @@ jobs:
                 -ldflags "${LDFLAGS}" \
                 -o "${STAGE}/${BIN}" ./cmd/ipgw-web
             fi
+            INFO=$(go version -m "$STAGE/$BIN")
+            if ! grep -Fqx $'\tbuild\tvcs.revision='"$COMMIT" <<< "$INFO" ||
+               ! grep -Fqx $'\tbuild\tvcs.modified=false' <<< "$INFO"; then
+              echo "::error::Expected a clean build of $COMMIT for $target"
+              exit 1
+            fi
             cp LICENSE "${STAGE}/LICENSE"
             if [[ "$GOOS" == "windows" ]]; then
-              (cd "$STAGE" && zip -q "../../dist/web-out/ipgw-web-${GOOS}-${GOARCH}.zip" "$BIN" LICENSE)
+              (cd "$STAGE" && zip -q "$OUT/ipgw-web-${GOOS}-${GOARCH}.zip" "$BIN" LICENSE)
             else
-              tar -czf "dist/web-out/ipgw-web-${GOOS}-${GOARCH}.tar.gz" -C "$STAGE" "$BIN" LICENSE
+              tar -czf "$OUT/ipgw-web-${GOOS}-${GOARCH}.tar.gz" -C "$STAGE" "$BIN" LICENSE
             fi
           done
       - name: Upload WebUI packages
         uses: actions/upload-artifact@v7
         with:
           name: ipgw-web-packages
-          path: dist/web-out/*
+          path: ${{ steps.packages.outputs.dir }}/*
+          if-no-files-found: error
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/ui-v')

@@ -102,9 +102,13 @@ IPGW Key 可用于网关登录和 [CLI 前台保活](/guides/network-and-reconne
 
 3. 安装器会在本机校验归档并安装。Linux 和 macOS 用户请确认 `~/.local/bin` 已加入 `PATH`。重新打开终端，运行 `ipgw-meta --version` 核对结果。[CLI 离线安装规范](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/operations/offline-install.md)
 
+### 升级后为什么 `ipgw -V` 仍显示旧版本？
+
+重新打开终端，对比 `ipgw -V` 和 `ipgw-meta -V`。如果只有前者仍是旧版，Windows 用 `Get-Command ipgw -All`，Linux 或 macOS 用 `command -v ipgw` 检查实际运行的程序。按[升级后仍显示旧版本](/getting-started/cli/#升级后仍显示旧版本)调整 `PATH`，保留旧配置。`ipgw mode set` 只能选择启动模式，无法改变终端查找程序的顺序。
+
 ### ipgw、ipgw-meta、ipgw-legacy 三个命令怎么选？
 
-日常操作和新脚本优先用 `ipgw-meta`，直接运行会进行只读状态查询或显示帮助。要延续旧版 `info`、`kick` 等用法可选 `ipgw-legacy`，它在无参数时会尝试登录。想用短命令时用 `ipgw`，运行 `ipgw mode` 可确认它指向哪个入口。查看[三个 CLI 入口](/getting-started/cli/#选哪个命令)。
+日常操作和新脚本优先用 `ipgw-meta`，直接运行会进行只读状态查询或显示帮助。要延续旧版 `info`、`kick` 等用法可选 `ipgw-legacy`，它在无参数时会尝试登录。想用短命令时用 `ipgw`，运行 `ipgw mode` 可确认它指向哪个入口，`ipgw mode --help` 可查看模式优先级。查看[三个 CLI 入口](/getting-started/cli/#选哪个命令)。
 
 ### CLI 与桌面端、WebUI 怎么分别更新？
 

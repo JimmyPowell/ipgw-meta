@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-12-17
+revision: 2026-12-21
 ---
 
 # 总体架构
@@ -17,12 +17,14 @@ ipgw-web / desktop ──> internal/webui ─┴─> internal/app ─> ipgw SDK 
 
 - `ipgw-legacy`：1.x 兼容旧工作流，无参数保持旧登录语义。
 - `ipgw-meta`：新命令；无参数只执行只读 status/help。
-- `ipgw`：只做模式选择和进程分发，不包含网络或凭据逻辑。
+- `ipgw`：处理模式查询、设置和帮助，其余命令按模式分发给对应入口。分发器不处理网络或凭据。
 - 三个 CLI 入口作为同一个原子发布包安装和回滚。`ipgw-meta` 和 `ipgw-legacy` 共用应用服务、SDK 和 CLI renderer。
 
 ## ARCH-MODE-001：模式选择
 
-优先级固定为：`--mode` > `IPGW_MODE` > 独立 launcher 配置 > 安装批次默认值。旧安装升级后固定 legacy；v1 后的新安装默认 meta；任何升级不得静默改变已保存选择。legacy 最早在 2.0 移除。
+优先级从高到低为 `--mode`、`IPGW_MODE`、`launcher.yaml` 和安装批次默认值。安装器保留已保存的选择。首次创建配置时，检测到已有安装则选择 `legacy`，全新安装选择 `meta`。`legacy` 最早在 2.0 移除。
+
+终端先按 `PATH` 找到 `ipgw`，再由该程序选择模式。安装器在提交后检查入口顺序，发现遮蔽时[提示用户调整路径](../operations/offline-install.md#从-v01x-升级后仍显示旧版本)。[模式帮助](../reference/cli.md#分发模式与帮助)由分发器直接处理。
 
 ## ARCH-SDK-001：职责划分
 

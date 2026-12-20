@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-12-18
+revision: 2026-12-21
 ---
 
 # JSON CLI 参考
@@ -34,6 +34,16 @@ JSON 模式 stdout 恰好输出一个对象并以一个换行结束：
 ```
 
 成功时出现 `data`，失败时出现 `error`，两者必须且只能出现一个。`schema_version` 为整数 `1`；`command` 使用规范命令名，参数解析前错误使用 `cli`。
+
+### 分发器帮助
+
+`ipgw mode --help --json` 返回以下对象。下次 CLI 发布新增的 `ipgw help mode --json` 沿用同一输出。
+
+```json
+{"schema_version":1,"command":"mode.help","ok":true,"data":{"command":"mode"}}
+```
+
+查询当前模式用 `ipgw mode --json`，返回的 `command` 为 `mode`。只有 `ipgw mode set` 会保存选择并返回 `mode.set`。详见[分发模式与帮助](cli.md#分发模式与帮助)。
 
 ## JSON-ERROR-001：错误对象
 

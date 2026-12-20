@@ -36,6 +36,15 @@ bash ./install.sh --version v1.9.5 \
 
 安装完成后，重新打开终端，运行 `ipgw-meta --version` 确认版本。已有原版 `neucn/ipgw` 配置时，见[旧版迁移](/getting-started/migration/)。
 
+### 升级后仍显示旧版本
+
+从 `v0.1.x` 升级请使用上面的安装脚本，然后重新打开终端。若 `ipgw -V` 仍显示旧版本，请检查终端优先找到的程序。
+
+- Windows 用 `Get-Command ipgw -All` 查看顺序。在用户 `Path` 中将新版 `%LOCALAPPDATA%\IPGW-Meta\bin` 移到旧版 `%USERPROFILE%\.ipgw\bin` 之前，保留 `.ipgw` 下的配置。
+- Linux 和 macOS 用 `command -v ipgw` 查看路径。按上面的个人目录安装时，可在 shell 启动文件中添加 `export PATH="$HOME/.local/bin:$PATH"`。
+
+重新打开终端，确认 `ipgw -V` 和 `ipgw-meta -V` 都显示目标版本。 两者版本一致后，如果 `ipgw` 的行为仍像旧版，请检查下面的[启动模式](#选哪个命令)。
+
 ## 试试彩色 Logo
 
 在终端或[首页演示](/#demo)的「命令行」中运行 `ipgw-meta logo`，随机显示一种字符画，无需登录。用 `ipgw-meta logo -s pixel` 指定风格，也可换成 `shade` 或 `ascii`。想一次看完三种，运行 `ipgw-meta logo --style all`。
@@ -50,7 +59,9 @@ bash ./install.sh --version v1.9.5 \
 | `ipgw-legacy` | 熟悉原版 `neucn/ipgw` 的用户，继续使用 `info`、`kick` 等旧命令 | 发起登录 |
 | `ipgw` | 想用更短的命令名，或需要继续兼容旧脚本的用户 | 按当前模式分发。全新安装默认走 `ipgw-meta` |
 
-用 `ipgw mode` 查看当前模式。用 `ipgw mode set meta` 或 `ipgw mode set legacy` 保存选择。旧入口保留的 `-p` 参数会让密码暴露在终端历史或进程参数中，日常使用请选[凭据托管](/guides/auth-methods/)。
+运行 `ipgw mode` 查看当前模式和来源，`ipgw mode --help` 查看优先级。需要切换默认入口时，运行 `ipgw mode set meta` 或 `ipgw mode set legacy`。这些命令由 `ipgw` 分发器提供。
+
+旧入口保留的 `-p` 参数会让密码暴露在终端历史或进程参数中，日常使用请选[凭据托管](/guides/auth-methods/)。
 
 ## 7 条常用命令
 

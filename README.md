@@ -73,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/UnbalancedCat/ipgw-meta/main/instal
 curl -fsSL https://github.com/UnbalancedCat/ipgw-meta/releases/latest/download/install.sh | bash -s -- --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
 ```
 
-若终端找不到 `ipgw-meta`，确认 `$HOME/.local/bin` 已加入 `PATH`。升级、卸载和旧版恢复见 [CLI 安装手册](docs/operations/offline-install.md) 与 [GUI / WebUI 安装手册](docs/operations/ui-install.md)。
+若终端找不到 `ipgw-meta`，确认 `$HOME/.local/bin` 已加入 `PATH`。从旧版升级后，请重新打开终端，核对 `ipgw -V` 和 `ipgw-meta -V`。如果版本不同，先[检查终端找到的程序](docs/operations/offline-install.md#从-v01x-升级后仍显示旧版本)。卸载和旧版恢复见 [CLI 安装手册](docs/operations/offline-install.md) 与 [GUI / WebUI 安装手册](docs/operations/ui-install.md)。
 
 ### Docker Compose
 
@@ -117,7 +117,9 @@ Compose 示例显式传入 `--keepalive`，独立运行 `ipgw-web` 默认不启�
 
 ## CLI 常用命令
 
-全新安装的 `ipgw` 默认调用 `ipgw-meta`，`ipgw-legacy` 用于兼容旧命令。将 `YOUR_USERNAME` 换为自己的学号或工号。下例按需执行，扫码登录前先添加账号配置。
+全新安装的 `ipgw` 默认调用 `ipgw-meta`，`ipgw-legacy` 用于兼容旧命令。运行 `ipgw mode` 查看当前模式和来源，`ipgw mode --help` 查看优先级。用 `ipgw mode set meta` 或 `ipgw mode set legacy` 保存默认入口。
+
+将 `YOUR_USERNAME` 换为自己的学号或工号。下例按需执行，扫码登录前先添加账号配置。
 
 ```bash
 ipgw-meta status

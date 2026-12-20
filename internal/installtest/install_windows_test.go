@@ -538,6 +538,53 @@ func TestNativeManagedPathUpdate(t *testing.T) {
 	assertNoWindowsTransactionArtifacts(t, f)
 }
 
+func TestWindowsLauncherPathOrder(t *testing.T) {
+	for _, oldFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("oldFirst=%v", oldFirst), func(t *testing.T) {
+			f := newWindowsFixture(t)
+			oldDir := filepath.Join(f.home, ".ipgw", "bin")
+			if err := os.MkdirAll(oldDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			old := filepath.Join(oldDir, "ipgw.exe")
+			if err := os.WriteFile(old, []byte("old launcher"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			pathFile := filepath.Join(f.root, ".ipgw-user-path")
+			path := oldDir
+			if !oldFirst {
+				path = f.bin + ";" + oldDir
+			}
+			if err := os.WriteFile(pathFile, []byte(path), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			bundle := buildWindowsBundle(t, f.root, "v1.0.0", "", "")
+			output, err := f.installBundle(t, bundle, "", "")
+			// Windows PowerShell wraps warnings at the console width.
+			output = strings.Join(strings.Fields(output), " ")
+			if err != nil || strings.Contains(output, "PATH shadowing") != oldFirst {
+				t.Fatalf("unexpected PATH result: %v\n%s", err, output)
+			}
+			if oldFirst {
+				path += ";" + f.bin
+				for _, want := range []string{old, filepath.Join(f.bin, "ipgw.exe"), "Get-Command ipgw -All"} {
+					if !strings.Contains(output, want) {
+						t.Fatalf("missing %q in %q", want, output)
+					}
+				}
+			}
+			if string(mustReadWindowsFile(t, pathFile)) != path || string(mustReadWindowsFile(t, old)) != "old launcher" {
+				t.Fatal("diagnostic changed PATH order or the previous launcher")
+			}
+			if !strings.Contains(string(mustReadWindowsFile(t, filepath.Join(f.appData, "ipgw-meta", "launcher.yaml"))), "mode: legacy") {
+				t.Fatal("the previous installation should keep legacy mode")
+			}
+			assertWindowsInstalledVersion(t, f, bundle.version)
+			assertNoWindowsTransactionArtifacts(t, f)
+		})
+	}
+}
+
 func TestWindowsOfflineFreshInstallAndUpgrade(t *testing.T) {
 	f := newWindowsFixture(t)
 	v1 := buildWindowsBundle(t, f.root, "v1.0.0", "", "")

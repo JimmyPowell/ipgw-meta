@@ -135,6 +135,7 @@
     }
     & #menu[aria-expanded="true"] + #home-links { display: block; }
     & .nav-group { display: block; height: auto; }
+    & #home-links > a { display: flex; }
     & :is(#home-links > a, .nav-group > button) { width: 100%; justify-content: space-between; padding: .7rem .85rem; }
     & .nav-panel { position: static; max-height: none; box-shadow: none; border: none; border-radius: 0; }
     & .panel-content { grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 1rem; }

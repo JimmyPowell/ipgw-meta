@@ -111,6 +111,46 @@ func TestModeShowSetAndDispatch(t *testing.T) {
 	}
 }
 
+func TestLauncherModeHelp(t *testing.T) {
+	const jsonHelp = `{"schema_version":1,"command":"mode.help","ok":true,"data":{"command":"mode"}}`
+	var humanHelp string
+	for _, args := range [][]string{
+		{"mode", "--help"}, {"mode", "-h"}, {"help", "mode"},
+		{"--mode", "legacy", "help", "mode"}, {"--mode=meta", "help", "mode"},
+		{"--mode", "meta", "mode", "--help"}, {"--mode=legacy", "mode", "-h"},
+	} {
+		for _, flag := range []string{"", "--json", "--output=json"} {
+			request := append([]string{}, args...)
+			if flag != "" {
+				request = append(request, flag)
+			}
+			var stdout, stderr bytes.Buffer
+			code := Execute(Options{
+				Args: request, Stdout: &stdout, Stderr: &stderr,
+				lookupEnv:     func(string) (string, bool) { t.Fatal("help looked up mode"); return "", false },
+				userConfigDir: func() (string, error) { t.Fatal("help read configuration"); return "", nil },
+				executable:    func() (string, error) { t.Fatal("help attempted dispatch"); return "", nil },
+			})
+			got := strings.TrimSpace(stdout.String())
+			if code != 0 || stderr.Len() != 0 {
+				t.Fatalf("%v: exit %d, stderr %q", request, code, stderr.String())
+			}
+			if flag != "" {
+				if got != jsonHelp {
+					t.Fatalf("%v: unexpected JSON %q", request, got)
+				}
+				continue
+			}
+			if humanHelp == "" {
+				humanHelp = got
+			}
+			if got != humanHelp || !strings.Contains(got, "ipgw mode set <meta|legacy>") || !strings.Contains(got, "IPGW_MODE") {
+				t.Fatalf("%v: unexpected help %q", request, got)
+			}
+		}
+	}
+}
+
 func TestShortVersionFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	exit := Execute(Options{

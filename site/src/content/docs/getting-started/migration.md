@@ -34,7 +34,7 @@ description: 用 CLI 跨机导入导出 IPGW-Meta 账号配置，或从 neucn/ip
 
 ## 运行交互迁移
 
-1. 先[安装新版 CLI](/getting-started/cli/)，以保存旧 `~/.ipgw` 文件的同一系统用户打开终端。
+1. 先[安装新版 CLI](/getting-started/cli/)，以保存旧 `~/.ipgw` 文件的同一系统用户打开终端。 运行 `ipgw -V` 和 `ipgw-meta -V` 确认版本。若仍指向旧程序，请先[调整终端的查找顺序](/getting-started/cli/#升级后仍显示旧版本)，保留原配置文件。
 2. 运行迁移命令，查看脱敏预览，核对来源、配置名和冲突提示。
 
    ```bash

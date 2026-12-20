@@ -481,6 +481,39 @@ func TestNativeManagedPathUpdate(t *testing.T) {
 	assertNoTransactionArtifacts(t, f)
 }
 
+func TestLauncherPathOrder(t *testing.T) {
+	for _, oldFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("oldFirst=%v", oldFirst), func(t *testing.T) {
+			f := newUnixFixture(t)
+			old := filepath.Join(f.stubDir, "ipgw")
+			if err := os.WriteFile(old, []byte("#!/bin/sh\n: > old-called\nexit 97\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			path := f.stubDir + ":" + f.bin
+			if !oldFirst {
+				path = f.bin + ":" + f.stubDir
+			}
+			bundle := buildBundle(t, f.root, "v1.0.0", "")
+			output, err := f.installBundleWithOverrides(t, bundle, map[string]string{"PATH": path + ":/usr/bin:/bin:/usr/sbin:/sbin"})
+			if err != nil || strings.Contains(output, "PATH shadowing") != oldFirst {
+				t.Fatalf("unexpected PATH result: %v\n%s", err, output)
+			}
+			if oldFirst {
+				for _, want := range []string{old, filepath.Join(f.bin, "ipgw"), "export PATH=", "command -v ipgw"} {
+					if !strings.Contains(output, want) {
+						t.Fatalf("missing %q in %q", want, output)
+					}
+				}
+			}
+			if _, err := os.Stat(filepath.Join(f.root, "old-called")); !os.IsNotExist(err) {
+				t.Fatal("installer executed the previous launcher")
+			}
+			assertInstalledVersion(t, f, bundle.version)
+			assertNoTransactionArtifacts(t, f)
+		})
+	}
+}
+
 func TestOfflineFreshInstallAndUpgrade(t *testing.T) {
 	f := newUnixFixture(t)
 	v1 := buildBundle(t, f.root, "v1.0.0", "")

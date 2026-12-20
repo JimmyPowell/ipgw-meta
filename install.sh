@@ -1323,7 +1323,12 @@ fi
 
 echo "IPGW-Meta installed as one three-entry bundle in $version_dir"
 echo "Launcher mode was preserved for existing installs; new installs default to meta."
-case ":$PATH:" in
-    *":$bin_dir:"*) ;;
-    *) echo "Add $bin_dir to PATH before running ipgw." >&2 ;;
-esac
+# Search PATH without running the old launcher. A symlink to the same file is fine.
+if resolved=$(type -P ipgw); then
+    if [[ ! "$resolved" -ef "$bin_dir/ipgw" ]]; then
+        printf 'Warning: PATH shadowing detected. ipgw resolves to %s instead of %s/ipgw.\n' "$resolved" "$bin_dir" >&2
+        printf 'Put the new directory first with export PATH=%q:"$PATH" and check with command -v ipgw. Keep your .ipgw configuration.\n' "$bin_dir" >&2
+    fi
+else
+    echo "Add $bin_dir to PATH before running ipgw." >&2
+fi

@@ -162,6 +162,38 @@ test("nested commands preserve selection, match installer assets and stay offlin
   await expect(trigger(page)).toBeFocused();
 });
 
+for (const path of ["/#install", "/getting-started/cli/"]) {
+  test("mobile navigation stacks the changelog and FAQ without horizontal scrolling on " + path, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const links = page.locator("#home-links");
+    const history = links.getByRole("link", { name: "更新日志" });
+    const faq = links.getByRole("link", { name: "常见问题" });
+    await page.locator("#menu").click();
+    await expect(links).toBeVisible();
+    for (const width of [390, 320, 400, 427, 960]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await links.evaluate(el => el.scrollWidth - el.clientWidth), String(width)).toBe(0);
+      const a = await history.boundingBox();
+      const b = await faq.boundingBox();
+      expect(b.x).toBeCloseTo(a.x);
+      expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
+      await expect(faq).toBeInViewport({ ratio: 1 });
+    }
+    await page.setViewportSize({ width: 961, height: 844 });
+    await expect(page.locator("#menu")).toBeHidden();
+    await expect(links).toBeVisible();
+    expect((await faq.boundingBox()).y).toBeCloseTo((await history.boundingBox()).y);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [link, destination] of [[history, "/changelog/"], [faq, "/faq/"]]) {
+      await page.locator("#menu").click();
+      await link.click();
+      await expect(page).toHaveURL(destination);
+    }
+  });
+}
+
 test("responsive navigation keeps reading width, anchors and menus usable", async ({ page }) => {
   await page.goto("/guides/network-and-reconnect/");
   let previous = 0;

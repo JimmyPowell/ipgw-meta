@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -522,6 +523,14 @@ func parseModeCommand(args []string) (modeCommandArgs, bool, *launcherFailure) {
 		}
 	}
 	if len(pos) == 0 || pos[0] != "mode" {
+		// Only help aliases may bypass an explicit child mode selection.
+		if slices.Contains(pos, "mode") {
+			_, topic, _, failure := extractMode(pos)
+			if failure == nil && (slices.Equal(topic, []string{"help", "mode"}) ||
+				slices.Equal(topic, []string{"mode", "--help"}) || slices.Equal(topic, []string{"mode", "-h"})) {
+				return modeCommandArgs{jsonOutput: jsonOut, action: "help"}, true, nil
+			}
+		}
 		return modeCommandArgs{}, false, nil
 	}
 	sub := pos[1:]

@@ -6,20 +6,20 @@
 
 - [桌面客户端与 WebUI 安装、校验与升级须知](operations/ui-install.md)
 - [Docker Hub 部署手册](dockerhub.md)
-- [离线安装规范](operations/offline-install.md)
+- [离线安装规范](operations/offline-install.md) · [升级后仍运行旧版](operations/offline-install.md#从-v01x-升级后仍显示旧版本)
 - [配置迁移手册](operations/config-migration.md)
 
 ## 使用指南
 
 - [桌面与 WebUI 界面预览](reference/webui.md#界面一览) · [首次登录和凭据保存](reference/webui.md#首次使用和凭据保存) · [自动重连与暂停](reference/webui.md#自动重连与暂停) · [套餐与账单](reference/webui.md#套餐与账单)
-- [CLI 参考](reference/cli.md)
+- [CLI 参考](reference/cli.md) · [查看与切换分发模式](reference/cli.md#分发模式与帮助)
 - [无 GUI / 无人值守认证手册](runbooks/headless-auth.md)
 - [Clash / Mihomo TUN 与 Fake-IP 排障](runbooks/tun-troubleshooting.md)
 
 ## 开发参考
 
 - [Go SDK 参考](reference/go-sdk.md)
-- [JSON CLI 参考](reference/json-cli.md)
+- [JSON CLI 参考](reference/json-cli.md) · [分发器帮助输出](reference/json-cli.md#分发器帮助)
 - [WebUI 与桌面端参考](reference/webui.md)
 - [总体架构](architecture/overview.md)
 - [协议正确性](architecture/protocol-correctness.md)
@@ -32,9 +32,9 @@
 
 ## 维护与验收
 
-- [官网开发、演示与发布检查](operations/website.md)
+- [官网开发、演示与发布检查](operations/website.md) · [移动导航回归](operations/website.md#移动导航回归)
 - [开发路线图](upgrade/roadmap.md) · [实施状态](upgrade/status.md) · [待办池与发版前检查](upgrade/backlog.md)
-- [发布手册](operations/release.md) · [内部版本记录](upgrade/internal-versions.md) · [历史查询基准](operations/history-read-benchmarks.md)
+- [发布手册](operations/release.md) · [独立 WebUI 构建信息](operations/release.md#独立-webui-构建信息) · [内部版本记录](upgrade/internal-versions.md) · [历史查询基准](operations/history-read-benchmarks.md)
 - [cli-dev 异机构建与验收（CLI / SDK、GUI、WebUI）](operations/cli-dev-testing.md)
 - [v1.9 CLI 换机验收清单](operations/v1.9-cli-verification.md)
 - Windows 实机报告 · [第一阶段 `9b655645`](operations/2026-12-17-windows-acceptance.md) · [第二阶段 `56ede555`](operations/2026-12-17-windows-phase2-acceptance.md) · [本机最终验收 `f00a82ff` 与 W06 方案](operations/2026-12-17-windows-final-acceptance.md)

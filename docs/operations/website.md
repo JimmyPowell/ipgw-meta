@@ -124,9 +124,15 @@ npm.cmd --prefix web run test:demo
 
 检查深浅色、桌面与窄屏、热力图与账单、设备和重连、终端和快控面板联动、重置与全屏、下载切换、中文搜索。浏览器模拟尺寸与实体手机验证分开记录。修改演示后另行构建正式前端，检查正式资源不含 `ipgw-demo:` 或模拟数据。工作流修改后运行 `actionlint .github/workflows/deploy-site.yml`。
 
+### 移动导航回归
+
+运行 [Playwright 导航测试](../../web/demo-e2e/navigation.spec.mjs)，在首页 `/#install` 和 `/getting-started/cli/` 展开菜单。320、390、400、427 和 960 px 下，`#home-links` 的 `scrollWidth` 应等于 `clientWidth`。「更新日志」和「常见问题」上下排列、左边缘对齐，分别跳转到 `/changelog/` 和 `/faq/`。切到 961 px 后恢复桌面横排。实体手机另行检查左右滑动和折叠组操作。
+
 ### main 正式环境
 
 [Deploy site](../../.github/workflows/deploy-site.yml) 对官网相关 PR 执行下载选择测试、正式前端构建与演示隔离检查、官网构建及 Chromium 演示回归。PR 不进入生产环境。`main` 的官网相关推送、同仓库发版工作流成功后、每天 UTC 03:23 及手动触发都重新读取最新主线。手动触发可重建相同内容，仍须满足发布条件。
+
+只更新网站内容时，保持[演示版本](../../web/src/demo/releases.ts)和下载清单与公开安装包一致。核对生产清单的源码标记、本次页面变更和下载链接。仓库中尚未随标签发布的安装器提示、命令别名等功能，待对应版本发布后再写入面向用户的操作步骤。
 
 1. 在 Cloudflare Pages 建立独立的 Direct Upload 项目 `ipgw-meta-production`，生产分支为 `main`。GitHub Environment `cloudflare-pages-production` 仅允许 `main` 分支，设置账户变量 `CLOUDFLARE_ACCOUNT_ID` 和仅限目标账户的 Pages 编辑密钥 `CLOUDFLARE_API_TOKEN`。密钥只提供给上传步骤。
 2. 构建从 `https://ipgw-meta-production.pages.dev/download-versions.json` 恢复上次下载清单与源码标记。空项目可能返回 404 或 522，上传前必须经 Cloudflare 确认没有任何部署才能首次发布。已有部署时，核对生产部署独立地址下的清单摘要。若清单丢失、损坏或构建期间被替换，停止发布并检查部署记录。

@@ -137,6 +137,27 @@ function Test-StringPresent {
     return -not [string]::IsNullOrWhiteSpace($Value)
 }
 
+function Show-LauncherPathAdvice {
+    # Resolve the command without running a potentially unrelated program.
+    $Expected = Join-Path $BinDir 'ipgw.exe'
+    $SavedPath = $env:Path
+    try {
+        if ($script:TestMode) {
+            $env:Path = [Environment]::ExpandEnvironmentVariables([IO.File]::ReadAllText($TestPathFile))
+        }
+        $Selected = Get-Command -Name ipgw -CommandType Application,ExternalScript -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+    } finally {
+        if ($script:TestMode) { $env:Path = $SavedPath }
+    }
+    if ($null -eq $Selected) {
+        Write-Warning "Open a new terminal and run Get-Command ipgw -All to check that PATH finds $Expected."
+    } elseif ($Selected.Path -ine $Expected) {
+        Write-Warning "PATH shadowing detected. ipgw resolves to $($Selected.Path) instead of $Expected."
+        Write-Warning "Move $BinDir ahead of the other directory in PATH. Keep the .ipgw configuration directory. Reopen the terminal and check with Get-Command ipgw -All."
+    }
+}
+
 function Get-LocalFixedPath {
     param(
         [Parameter(Mandatory = $true)][string]$LiteralPath,
@@ -1652,6 +1673,11 @@ try {
     Write-Output "IPGW-Meta installed as one three-entry bundle in $($script:VersionDir)"
     if ($NeedsRepair) { Write-Output 'Restored the managed CLI installation layout.' }
     Write-Output 'Launcher mode was preserved for existing installs; new installs default to meta.'
+    try {
+        Show-LauncherPathAdvice
+    } catch {
+        Write-Warning 'Installation completed. Check the launcher path with Get-Command ipgw -All.' -WarningAction Continue
+    }
 } catch {
     $OriginalError = $_
     if (-not $script:Committed -and (Test-JournalCommitted)) {

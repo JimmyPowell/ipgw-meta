@@ -70,6 +70,6 @@
 ## 编号与发布
 
 1. 本轮 CLI 验证包使用 `v1.9.5-dev.<短提交号>` 形式，UI 保留 `dev` 标识，显示 `0.1.23-beta · dev · 短提交号`。开发版只在本地验证，不创建发布标签、GitHub Release 或推送 Docker 镜像。
-2. 最终验收通过并获得发布授权后，从同一主线提交先发布 `v1.9.5`，再发布 `ui-v0.2.0-beta`。发布前核对内核、Docker 测试断言、安装说明与离线摘要。
-3. UI 保留三段数字和 `-beta` 后缀。`ui-v0.2.1-beta` 增加了官网入口，`ui-v0.2.2-beta` 候选将入口和复制地址切换到[新官网](https://ipgw-meta.unbalancedcat.cn/)。两版均沿用 `v1.9.5` 内核，本次仅准备 UI 标签。旧版入口保留 301 跳转，见[官网运维](../operations/website.md#旧域名兼容)。
+2. `v1.9.5` 与 `ui-v0.2.0-beta` 已从同一主线提交 `6eeb6fc` 发布。后续发版按[发布手册](../operations/release.md)核对内核、Docker 测试断言、安装说明与离线摘要。
+3. UI 保留三段数字和 `-beta` 后缀。`ui-v0.2.1-beta` 增加了官网入口，`ui-v0.2.2-beta` 已将入口和复制地址切换到[新官网](https://ipgw-meta.unbalancedcat.cn/)。两版均沿用 `v1.9.5` 内核。旧版入口保留 301 跳转，见[官网运维](../operations/website.md#旧域名兼容)。
 4. 下一批功能目标为 `ui-v0.3.0-beta`。稳定版 `1.0.0` 的时机另行评估。TUI 独立在 v1.10 开发。

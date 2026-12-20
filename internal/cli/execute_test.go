@@ -503,6 +503,28 @@ func TestModernHelpShowsOnlyFixedTree(t *testing.T) {
 	}
 }
 
+func TestTopLevelHelpListsLauncherCommands(t *testing.T) {
+	for _, mode := range []Mode{ModeMeta, ModeLegacy} {
+		for _, arg := range []string{"help", "--help", "-h"} {
+			t.Run(string(mode)+"/"+arg, func(t *testing.T) {
+				var out, stderr bytes.Buffer
+				exit := Execute(context.Background(), Options{
+					Mode: mode, Args: []string{arg}, Out: &out, Err: &stderr,
+					NewGateway: func(config.Paths) Gateway { return &recordingGateway{} },
+				})
+				if exit != 0 || stderr.Len() != 0 {
+					t.Fatalf("exit %d, stderr %q", exit, stderr.String())
+				}
+				for _, line := range []string{"ipgw mode [show]", "ipgw mode set <meta|legacy>", "ipgw help mode"} {
+					if strings.Count(out.String(), line) != 1 {
+						t.Errorf("expected one %q in %q", line, out.String())
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestSubcommandHelpAndShortFlags(t *testing.T) {
 	for _, tc := range []struct {
 		name string

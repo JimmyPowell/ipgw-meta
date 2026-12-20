@@ -71,6 +71,10 @@
 | `BL-055` | `已处理` | 官网 CLI 演示 | 中 | 返回终端时按当前列数重新排版启动 Logo | 2026-12-20 |
 | `BL-056` | `已处理` | 官网下载与安装 | 低 | 手机和窄窗口下两侧粒子流动过快 | 2026-12-20 |
 | `BL-057` | `已处理` | 官网搜索 | 中 | 首页加载期间首次点击搜索偶尔未打开对话框 | 2026-12-20 |
+| `BL-058` | `已处理` | `ui-v*`（独立 WebUI 打包） | 中 | 连续打包导致后续平台的 Go 构建信息误标 `vcs.modified=true` | 2026-12-20 |
+| `BL-059` | `已处理` | `v1.x`（CLI 安装器） | 高 | 从 `v0.1.x` 升级安装后，旧版 `PATH` 路径遮蔽新版 `ipgw` 导致仍运行旧版本 | 2026-12-20 |
+| `BL-060` | `已处理` | `v1.x`（CLI / Launcher） | 中 | `ipgw help` / `--help` 未展示 `ipgw mode` 与 `ipgw mode set <meta\|legacy>` | 2026-12-20 |
+| `BL-061` | `已处理` | 官网移动导航 | 中 | 窄屏菜单中「常见问题」排到「更新日志」右侧，菜单可横向滚动 | 2026-12-20 |
 
 ---
 
@@ -690,3 +694,35 @@
 - **观察**　Edge 全新浏览器上下文，1360 × 900，首页 DOM 加载完成后立即点击搜索。首轮 4 次有 1 次按钮收到点击，约 1.7 秒后收到 `ipgw:palette-ready`，但 25 秒内搜索框仍未出现。随后另测 6 次均正常。等待模块就绪后搜索 TUN、Fake-IP、Clash、Mihomo 均能直达正确答案。
 - **根因**　正式域名启用 Rocket Loader 后，原本用于记录提前点击的内联脚本也被延迟。浏览器内暂缓加载器时，首页和文档页均可在监听注册前点到按钮，点击未留下 `aria-busy`，模块就绪后需要再点一次。单独让这段脚本同步执行，两页首击均成功。
 - **修复与验收**　[页头](../../site/src/components/landing/Header.astro)在按钮之前用 `data-cfasync="false"` 注册临时监听，等[搜索框](../../site/src/components/search/Palette.tsx)接管后移除。[导航回归](../../web/demo-e2e/navigation.spec.mjs)覆盖首页和文档页的提前点击、自动聚焦、再次打开，以及 Esc、Tab、点击别处取消。
+
+### `BL-058` 连续打包导致后续平台的 Go 构建信息误标 `vcs.modified=true`
+
+- **状态**　`已处理`。本地验收通过，随下次 UI 发布生效。保留已发布的 `ui-v0.2.2-beta` 标签和附件。
+- **现象**　用 `go version -m` 核对独立 WebUI 发布包，首个 Linux amd64 的 `vcs.modified=false`，后续 Linux arm64、macOS arm64、Windows amd64 均为 `true`。四个程序的 `vcs.revision` 均与标签指向的提交 `86ae012` 一致。
+- **根因与复现**　[UI 发布流程](../../.github/workflows/release-gui.yml)原先在同一检出目录中顺序交叉编译。干净检出时单独构建 Linux arm64 得到 `false`，按发布顺序在 `dist/stage-linux-amd64/` 和 `dist/web-out/` 生成程序、许可证副本和归档后再编译，标记变为 `true`。Git 只列出这三个未跟踪文件，受版本控制的文件没有变化。
+- **修复**　将各平台暂存目录与归档目录移至 `RUNNER_TEMP`，上传步骤直接读取本次生成的目录。逐个检查程序的 `vcs.revision` 与标签所指提交一致且 `vcs.modified=false`，不符合时中止打包。
+- **验收**　从 `ui-v0.2.2-beta` 干净检出按原顺序交叉编译，四个程序均记录 `86ae012` 且工作区标记为 `false`。打包前后检出目录干净，归档名称、程序、许可证与校验和通过本地核对。Windows ZIP 在本机用 Python 归档，发布工作流仍使用 `zip`。
+
+### `BL-059` 从 `v0.1.x` 升级安装后，旧版 `PATH` 路径遮蔽新版 `ipgw` 导致仍运行旧版本
+
+- **状态**　`已处理`。本地验收通过，随下次 CLI 发布生效。
+- **现象**　旧版 `v0.1.3` 执行 `ipgw -V` 会提示新版本 `v1.9.5`，但因发布包命名由 `ipgw-<os>-<arch>.zip` 变更为三入口原子包 `ipgw-meta-<os>-<arch>.zip`，旧版 `ipgw update` 无法跨大版本热更新。用户改用新版官方脚本完成安装后，在当前或新终端运行 `ipgw -V` 依然命中旧版 `v0.1.3`。
+- **根因**　Windows 旧版 `v0.1.x` 将 `ipgw.exe` 安装在 `%USERPROFILE%\.ipgw\bin` 并写入用户 `PATH`；此前的 [Windows 安装脚本](../../install.ps1)将入口目录改为 `%LOCALAPPDATA%\IPGW-Meta\bin` 并采用末尾追加 `PATH`，优先级低于排在前面的旧目录。脚本虽检测 `%USERPROFILE%\.ipgw` 以保留 `launcher.yaml` 为 `legacy` 模式，却未检测或提示旧 `%USERPROFILE%\.ipgw\bin\ipgw.exe` 遮蔽新版。Linux 和 macOS 也可能受影响。旧版若安装于 `/usr/local/bin/ipgw`，且 `PATH` 中 `/usr/local/bin` 优先于新版 `$HOME/.local/bin`，同样会被旧版遮蔽。
+- **修复**　[Windows](../../install.ps1) 和 [Unix](../../install.sh) 安装脚本在事务提交后检查 `ipgw` 的实际解析路径，不执行旧程序。发现遮蔽时显示实际路径、新入口和调整顺序的方法，不自动删除旧配置或重排用户路径。同步更新[安装手册](../operations/offline-install.md)与[官网 CLI 指南](../../site/src/content/docs/getting-started/cli.md)。
+- **验收**　Windows 与 WSL Ubuntu 离线测试均覆盖旧版优先和新版优先两种顺序，仅前者告警。安装、升级、回滚和卸载测试通过。macOS 未做原生安装复测。
+
+### `BL-060` `ipgw help` / `--help` 未展示 `ipgw mode` 与 `ipgw mode set <meta|legacy>`
+
+- **状态**　`已处理`。本地验收通过，随下次 CLI 发布生效。
+- **现象**　执行 `ipgw help` 或 `ipgw --help`（特别是从旧版升级后默认处于 `legacy` 模式时）看不到 `ipgw mode` 与 `ipgw mode set <meta|legacy>` 的命令说明，执行 `ipgw help mode` 也无法查到模式切换帮助。
+- **根因**　分发器原先将 `help mode` 转发给子入口。两套帮助列表均未完整列出分发器提供的模式命令。
+- **修复**　[两种模式的顶层帮助](../../internal/cli/help.go)共用分发器命令列表，明确区分查看和持久切换。[分发器](../../internal/launcher/launcher.go)直接处理 `ipgw help mode`，与 `ipgw mode -h`、`ipgw mode --help` 共用输出，支持显式指定 `--mode`。
+- **验收**　通过 [CLI 单测](../../internal/cli/execute_test.go)和[分发器单测](../../internal/launcher/mode_test.go)。本机编译的 Windows 三入口在 `meta` 和 `legacy` 下分别验证普通帮助、模式帮助和 JSON 输出，未写入模式配置。
+
+### `BL-061` 窄屏菜单中「常见问题」排到「更新日志」右侧
+
+- **状态**　`已处理`。首页和文档页共用[页头](../../site/src/components/landing/Header.astro)，两处均已在本地复现并验证修复。待官网部署后在原手机复测。
+- **复现**　打开菜单，「更新日志」与「常见问题」挤在同一行。横向滑动菜单后，「常见问题」露出，左侧的「产品」「使用指南」等文字移出可见区。离线 Edge 模拟 390 px 视口时，菜单可见宽度为 390 px，内容宽度为 733 px，可横向滚动 343 px。
+- **根因**　[导航样式](../../site/src/components/landing/header.css)给 `#home-links` 设置了 `white-space: nowrap`。在不超过 960 px 的布局中，两个直属链接原先宽度均为 `100%`，仍以 `inline-flex` 排在同一行，导致菜单内部溢出。
+- **修复**　窄屏下将 `#home-links > a` 改为 `display: flex`，让每个链接独占一行。桌面仍使用原有横排样式。
+- **验收**　[导航回归](../../web/demo-e2e/navigation.spec.mjs)在首页和文档页展开菜单，覆盖 320、390、400、427、960 px 及 961 px 桌面切换。390 px 视口下菜单内容宽度从 733 px 降至 390 px，两个链接左对齐、上下排列且可独立点击。Edge 模拟触屏复核深浅色、折叠组和动画开关，无横向溢出。
