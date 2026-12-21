@@ -41,9 +41,13 @@ SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖�
 
 [文章增强](../../site/src/components/reading/Article.astro)负责独立查找、截图放大、常见问题和更新日志。对照折叠问题的旧链接、长代码复制、窄屏横向滚动和浏览器后退来验收。测试时分别启用正常动效和减少动态效果，检查正文切换时顶栏与目录位置，以及首页功能区首次进入和再次返回时的表现。
 
+### 文档与仓库截图
+
 [文档截图脚本](../../web/demo-e2e/capture-documents.mjs)从本地构建的离线演示采集九组双倍分辨率截图。预览启动后，在仓库根目录运行 `node web/demo-e2e/capture-documents.mjs 4392`，端口按预览地址调整。脚本固定虚构会话的时间和历史日期，在同一场景切换主题，校验后写入 `site/public/screenshots/`。重新构建后核对正文与放大图是否随站点主题切换，确认快控面板大小、原图缩放与阅读位置稳定。
 
 同步仓库画廊时加上 `--repository`，另采手机首页、展开日期选择器的结算账单和关于页。将 13 张图写入按 UI 标签区分的目录后，核对[本地说明](../reference/webui.md#界面一览)和根 README 中的图片引用与版本。首页功能图用 `node web/demo-e2e/capture-features.mjs 4392` 单独采集。
+
+联合发版时，若正式手册仍使用上一版，请用候选源码的临时副本复拍。在副本中将 `web/src/demo/releases.ts` 和 `site/src/download-versions.json` 对齐到候选版本，运行 `npm --prefix web run build:demo`，用仅监听 `127.0.0.1` 的静态服务器预览 `site/public/`，再按上面的命令采集。软件 PR 只取回 `docs/assets/screenshots/<UI 标签>/` 下的图片。核对发行包和镜像后，在官网 PR 中同步站内截图。
 
 ## 从文档体验客户端
 
@@ -68,7 +72,11 @@ SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖�
 
 ## 更新发布版本
 
-1. 首页从[下载清单](../../site/src/download-versions.json)读取 CLI、GUI / WebUI 和 Docker 三个版本。生产构建使用[同步脚本](../../site/scripts/sync-downloads.mjs)的 `--production` 模式。CLI 可独立升级，查询失败时保留已发布版本。UI 以演示代码的 `uiVersion` 为目标，须与更新日志首个 UI 标题一致，Docker 标签取掉 `ui-v` 前缀。首次上线或切换 UI 时，核对 GitHub 公开安装包、脚本、文件大小、上传状态、摘要与同版 `SHA256SUMS`，以及 Docker Hub 的 Linux amd64 和 arm64 镜像。UI 和 Docker 两条发布工作流必须在同一标签对应的提交上成功。任一条件未满足时整站暂缓更新，避免新演示、文章或搜索结果提前上线。首次部署也须验证 CLI。浏览器无需访问版本 API。
+联合发版分两次合入主线。第一次提交软件、发行说明、仓库文档和 README 配图，保留官网上次公开的版本、手册与下载清单。两枚签名标签、发行包及镜像[验收通过](release.md#双版本发布顺序)后，第二次提交官网内容和[按标签提取的手册](#同步发行版手册)。两次都要通过 PR 检查。
+
+演示会载入客户端的内置更新说明。生产构建会将[内置说明对应的版本](../../internal/webui/version.go)与 UI 下载目标比对。若源码已切换版本，演示和下载清单仍指向旧版，即使软件 PR 已合并，正式站也会等待两者一致后再更新。
+
+1. 首页从[下载清单](../../site/src/download-versions.json)读取 CLI、GUI / WebUI 和 Docker 三个版本。生产构建使用[同步脚本](../../site/scripts/sync-downloads.mjs)的 `--production` 模式。CLI 目标须与手册版本一致。若已发现新版 CLI 而手册仍为上一版，整站保留原部署，等待官网 PR。UI 以演示代码的 `uiVersion` 为目标，须与更新日志首个 UI 标题一致，Docker 标签取掉 `ui-v` 前缀。首次上线或切换 UI 时，核对 GitHub 公开安装包、脚本、文件大小、上传状态、摘要与同版 `SHA256SUMS`，以及 Docker Hub 的 Linux amd64 和 arm64 镜像。UI 和 Docker 两条发布工作流必须在同一标签对应的提交上成功。任一条件未满足时整站暂缓更新，避免新演示、文章或搜索结果提前上线。首次部署也须验证 CLI。浏览器无需访问版本 API。
 2. [下载与安装](../../site/src/components/landing/Installer.tsx)中的在线命令将脚本和安装目标锁在显示的版本上，同时提供手动下载、校验和离线安装入口。Docker 命令只拉取镜像。首屏的下载入口按系统注明架构，不能可靠识别处理器时由用户在下载区选择。调整发布格式时同步核对各平台的文件名、架构和安装参数，运行 `node --test site/scripts/sync-downloads.test.mjs`。
 3. [演示版本](../../web/src/demo/releases.ts)单独记录实现过的 UI、内置核心和命令行版本。发布新版本时，核对命令和界面变化，同步[快速开始](../../site/src/content/docs/getting-started/)、[使用指南](../../site/src/content/docs/guides/)、[常见问题](../../site/src/content/docs/faq.md)及[更新日志](../../site/src/content/docs/changelog.mdx)。指南里的版本示例固定，浅色截图使用 `<名称>.png`，配套深色图使用 `<名称>-dark.png`。保留 [原图归档](../assets/screenshots/)。演示状态格式不兼容时递增 `storeKey`。
 
@@ -155,7 +163,7 @@ npm.cmd --prefix web run test:demo
 
 [Deploy site](../../.github/workflows/deploy-site.yml) 对官网相关 PR 执行下载选择测试、正式前端构建与演示隔离检查、官网构建及 Chromium 演示回归。PR 不进入生产环境。`main` 的官网相关推送、同仓库发版工作流成功后、每天 UTC 03:23 及手动触发都重新读取最新主线。手动触发可重建相同内容，仍须满足发布条件。
 
-只更新网站内容时，保持[演示版本](../../web/src/demo/releases.ts)和下载清单与公开安装包一致。核对生产清单的源码标记、本次页面变更和下载链接。仓库中尚未随标签发布的安装器提示、命令别名等功能，待对应版本发布后再写入面向用户的操作步骤。
+只更新网站内容时，保持[演示版本](../../web/src/demo/releases.ts)和下载清单与公开安装包一致。核对生产清单的源码标记、本次页面变更和下载链接。仓库中的新功能待对应版本发布后再写入面向用户的操作步骤。工作流可能因等待版本对齐而正常结束并跳过部署，实际切换须检查部署任务和正式站返回的 `download-versions.json`。
 
 1. 在 Cloudflare Pages 建立独立的 Direct Upload 项目 `ipgw-meta-production`，生产分支为 `main`。GitHub Environment `cloudflare-pages-production` 仅允许 `main` 分支，设置账户变量 `CLOUDFLARE_ACCOUNT_ID` 和仅限目标账户的 Pages 编辑密钥 `CLOUDFLARE_API_TOKEN`。密钥只提供给上传步骤。
 2. 构建从 `https://ipgw-meta-production.pages.dev/download-versions.json` 恢复上次下载清单与源码标记。空项目可能返回 404 或 522，上传前必须经 Cloudflare 确认没有任何部署才能首次发布。已有部署时，核对生产部署独立地址下的清单摘要。若清单丢失、损坏或构建期间被替换，停止发布并检查部署记录。

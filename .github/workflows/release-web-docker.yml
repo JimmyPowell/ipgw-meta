@@ -182,7 +182,7 @@ jobs:
             --listen 127.0.0.1:19234 >/dev/null
           for ((attempt=0; attempt<30; attempt++)); do
             if status="$(docker exec "$container" wget -T 1 -qO- http://127.0.0.1:19234/api/v1/auth/status)"; then
-              jq -e '.data | .version == "dev" and .core_version == "v1.9.5" and .dev_version == "0.1.23-beta" and (.history_intro == false) and
+              jq -e '.data | .version == "dev" and .core_version == "v1.9.6" and .dev_version == "0.1.23-beta" and (.history_intro == false) and
                 .source_build == true and (has("build_revision") | not)' <<< "$status"
               exit 0
             fi

@@ -18,11 +18,14 @@ native-install       (六平台原生安装与回滚覆盖：三平台完整套�
 
 ### 双版本发布顺序
 
+本轮 `v1.9.6` 与 `ui-v0.2.3-beta` 由维护者确认在[发布后补验校园网](v1.9-cli-verification.md#release-196)。其他版本按下列常规流程执行。
+
 1. 复查[待办池](../upgrade/backlog.md)、[升级须知](ui-install.md#升级须知)和[联合验收清单](v1.9-cli-verification.md#6-联合发版必验项)。区分开发版、测试构建与正式标签。保留每项证据对应的提交和平台。
-2. 等待 `cli-dev` 的 CI 与原生安装通过，再创建到 `main` 的草稿 PR。涉及本轮 GUI、WebUI、镜像及 Docker Hub 说明的变动还需通过前端测试、跨平台打包、双架构构建、源码镜像检查及说明校验。PR 上的发布任务应跳过。
+2. 从 `cli-dev` 发版时，等待该分支的 CI 与原生安装通过，再创建到 `main` 的草稿 PR。使用主线集成分支时，在草稿 PR 上检查同一批任务。涉及 GUI、WebUI、镜像及 Docker Hub 说明的变动还需通过前端测试、跨平台打包、双架构构建、源码镜像检查及说明校验。PR 上的发布任务应跳过。
 3. 复核差异并转为可审阅状态。满足分支保护后压缩合并，保留开发分支。比对已验收分支与合并提交的 Git 文件树，核对 `main` 检查，以及说明文件变更时的 Docker Hub 同步结果。
-4. 在同一个通过验收的主线提交上，依次签名发布 CLI 和 UI。以 `v1.9.5` 与 `ui-v0.2.0-beta` 为例，先确认 CLI 标签 CI 和 Release 成功，再下载验证六个归档、内部清单、两个安装脚本及校验和。通过后才能推 UI 标签。
+4. 在同一个通过验收的主线提交上，依次签名发布 CLI 和 UI。先确认 CLI 标签 CI 和 Release 成功，再下载验证六个归档、内部清单、两个安装脚本及校验和。通过后才能推 UI 标签。
 5. 对照[选包表](ui-install.md#选包与校验)检查 UI 预发布标记、八个程序包、安装脚本、校验和与内置内核。回读 Windows 两个 EXE 的版本与图标、GUI 的 DPI 清单。核对 GHCR 和已启用的 Docker Hub 的精确版本、`beta` 与 `sha-<7位提交>`，确认双架构、内核版本、仓库说明及 `latest` 未变。
+6. 资产验齐后单独提交[官网同步 PR](website.md#更新发布版本)。按公开标签更新手册、下载清单、演示、截图及日志，检查通过后合入主线。核对实际生产部署、正式域名清单、下载与安装指令、搜索、演示和旧链接。
 
 首次推送标签前，修复变更要重新接受相应检查。首次推送后只可重跑明确不会重复发布的临时失败检查。需要改代码、补换已公开资产或重复发布时停止后续步骤，保留标签和已有资产，向维护者报告。
 
@@ -39,7 +42,7 @@ native-install       (六平台原生安装与回滚覆盖：三平台完整套�
 
 ## CLI / SDK 发布步骤
 
-下列为常规流程。对应版本的现网记录与验收安排见[联合清单](v1.9-cli-verification.md#release-195)。
+下列为常规流程。对应版本的现网记录与验收安排见[联合清单](v1.9-cli-verification.md)。
 
 在隔离目录中分别让旧版和新版 `ipgw` 排在 `PATH` 首位。核对旧版优先时安装成功并报告实际命中的程序和预期入口，新版优先时无误报。保留原配置，按[升级排障步骤](offline-install.md#从-v01x-升级后仍显示旧版本)确认三入口版本。分别在 `meta` 和 `legacy` 下核对顶层帮助、`ipgw help mode`、`ipgw mode --help` 与 [JSON 输出](../reference/json-cli.md#分发器帮助)。
 
@@ -53,7 +56,7 @@ git push origin v1.8.2
 ```
 
 4. `.github/workflows/release.yml` 监听 `v*` tag 自动执行测试、静态检查、六平台打包、校验 `SHA256SUMS`，并发布 GitHub Release（附带全部归档、安装脚本与校验和）。
-5. 发版文稿随候选提交审阅。每个 CLI 标签独立使用 `.github/release-notes/<标签>.md`。本轮 [v1.9.5 文稿](../../.github/release-notes/v1.9.5.md)列出 4 条变化，附安装、CLI、升级和完整变更链接。工作流只读取与标签同名的文稿，缺失或空文件时停止。新装与升级的默认模式、凭据重绑及认证限制见[配置迁移](config-migration.md)和[认证能力矩阵](../compatibility/auth-capabilities.md)。
+5. 发版文稿随候选提交审阅。每个 CLI 标签独立使用 `.github/release-notes/<标签>.md`，见本轮 [v1.9.6 文稿](../../.github/release-notes/v1.9.6.md)。工作流只读取与标签同名的文稿，缺失或空文件时停止。新装与升级的默认模式、凭据重绑及认证限制见[配置迁移](config-migration.md)和[认证能力矩阵](../compatibility/auth-capabilities.md)。
 
 ## UI 与 Docker 发布
 
@@ -78,7 +81,7 @@ git push origin v1.8.2
 
 ```sh
 python -B -m unittest discover -s scripts -p 'test_*.py'
-python -X utf8 scripts/render-ui-notes.py ui-v0.2.2-beta
+python -X utf8 scripts/render-ui-notes.py ui-v0.2.3-beta
 ```
 
 按[收尾专项](cli-dev-testing.md#收尾专项)构建并回读 Windows 两个 EXE。无标签构建使用 `dev`，发布构建使用实际 UI 标签。GitHub Release 的预发布判断先去掉 `ui-v` 前缀。Docker 工作流在 UI 标签推送时独立执行，发布前应在 PR 完成镜像构建与版本检查。手动触发 Docker 工作流可能推送镜像，离线验收请勿触发。

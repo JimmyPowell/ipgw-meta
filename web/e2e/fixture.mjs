@@ -92,7 +92,7 @@ export const test = base.extend({
       const op = pathname.slice(8);
       operations.push(op);
       const { mode, desktop, accounts, authenticated } = options;
-      const version = mode === "dev" ? "dev" : "ui-v0.2.2-beta";
+      const version = mode === "dev" ? "dev" : "ui-v0.2.3-beta";
       const profiles = accounts.map((user, i) => ({
         name: "campus-" + user,
         username: user,
@@ -121,7 +121,7 @@ export const test = base.extend({
           secure_credential_transport: true,
           version,
           dev_version: "0.1.23-beta",
-          core_version: "v1.9.5",
+          core_version: "v1.9.6",
         },
         "system/info": {
           runtime_mode: desktop ? "desktop" : "local_web",
@@ -154,7 +154,7 @@ export const test = base.extend({
         "update/preview": { show: mode === "dev" },
         "update/changelog": {
           current_version: version,
-          last_seen_version: mode === "upgrade" ? "ui-v0.2.1-beta" : version,
+          last_seen_version: mode === "upgrade" ? "ui-v0.2.2-beta" : version,
           mode,
           releases: [],
           billing_intro: mode === "fresh",

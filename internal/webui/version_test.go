@@ -79,7 +79,7 @@ func TestAuthStatusBuildMetadata(t *testing.T) {
 		bundledIntro bool
 	}{
 		{name: "UI release", version: "ui-v0.1.15-beta", revision: "0123456789ab"},
-		{name: "previous release", version: "ui-v0.2.1-beta"},
+		{name: "previous release", version: "ui-v0.2.2-beta"},
 		{name: "bundled release", version: bundledUITag, bundledIntro: true},
 		{name: "local dev build", version: "dev", sourceBuild: true, revision: "0123456789ab"},
 		{name: "branch build without revision", version: "main", sourceBuild: true},
@@ -111,7 +111,7 @@ func TestAuthStatusBuildMetadata(t *testing.T) {
 			if envelope.Data["dev_version"] != "0.1.23-beta" || envelope.Data["history_intro"] != tt.bundledIntro {
 				t.Fatal("incorrect development version or history intro")
 			}
-			if envelope.Data["core_version"] != "v1.9.5" {
+			if envelope.Data["core_version"] != "v1.9.6" {
 				t.Fatalf("unexpected installed core version: %v", envelope.Data["core_version"])
 			}
 			source, hasSource := envelope.Data["source_build"]

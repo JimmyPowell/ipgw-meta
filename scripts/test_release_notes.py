@@ -13,17 +13,24 @@ notes = (root / "web/src/release-notes.md").read_text(encoding="utf-8")
 templates = root / ".github/release-notes"
 template = (templates / "ui-release.md.tmpl").read_text(encoding="utf-8")
 tag = "ui-v" + re.search(r'const historyIntroVersion = "([^"]+)"', source)[1]
+core = re.search(r'const DefaultCoreVersion = "([^"]+)"', source)[1]
+changelog = (root / "site/src/content/docs/changelog/ui.md").read_text(encoding="utf-8")
+current, previous = re.findall(r"^### (ui-v\S+)$", changelog, re.M)[:2]
 
 
 class ReleaseNotesTest(unittest.TestCase):
-    def test_packaged_ui_matches_the_demo_and_downloads(self):
+    def test_published_ui_matches_the_demo_and_downloads(self):
         demo = (root / "web/src/demo/releases.ts").read_text(encoding="utf-8")
-        core = re.search(r'const DefaultCoreVersion = "([^"]+)"', source)[1]
-        self.assertIn(f'export const uiVersion = "{tag}"', demo)
-        self.assertIn(f'export const bundledCoreVersion = "{core}"', demo)
+        self.assertIn(f'export const uiVersion = "{current}"', demo)
+        published = changelog.split("### " + current + "\n", 1)[1].split("\n### ", 1)[0]
+        published_core = re.search(r'内核[^\n`]*`(v\d+\.\d+\.\d+)`', published)[1]
+        self.assertIn(f'export const bundledCoreVersion = "{published_core}"', demo)
+        if tag == current:
+            self.assertEqual(published_core, core)
         downloads = json.loads((root / "site/src/download-versions.json").read_text(encoding="utf-8"))
-        self.assertEqual(downloads["ui"], tag)
-        self.assertEqual(downloads["docker"], tag.removeprefix("ui-v"))
+        self.assertEqual(downloads["ui"], current)
+        self.assertEqual(downloads["docker"], current.removeprefix("ui-v"))
+        self.assertIn(f'export const cliVersion = "{downloads["cli"]}"', demo)
 
     def test_current_ui(self):
         result = renderer["render"](tag, source, notes, template)
@@ -32,10 +39,10 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertFalse(before.strip())
         self.assertNotIn("__", result)
         self.assertIn(f"/blob/{tag}/", links)
-        changelog = (root / "site/src/content/docs/changelog/ui.md").read_text(encoding="utf-8")
-        current, previous = re.findall(r"^### (ui-v\S+)$", changelog, re.M)[:2]
-        self.assertEqual(current, tag)
-        self.assertIn(f"/compare/{previous}...{tag}", links)
+        # Until the signed tags and assets exist the site stays on the comparison base.
+        if tag != current:
+            self.assertNotIn(f"### {tag}\n", changelog)
+        self.assertIn(f"/compare/{previous if tag == current else current}...{tag}", links)
         self.assertNotIn("完整变更", body)
         self.assertLessEqual(len(body), 2000)
         items = re.findall(r"^- \*\*\S+\*\* (.+)$", notes, re.M)
@@ -62,7 +69,7 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIn('if [[ "${GITHUB_REF_NAME#ui-v}" == *-* ]]; then', workflow)
 
     def test_cli_uses_notes_matching_the_tag(self):
-        version = "v1.9.5"
+        version = core
         body = (templates / f"{version}.md").read_text(encoding="utf-8")
         self.assertTrue(3 <= len(re.findall(r"^- ", body, re.M)) <= 4)
         self.assertIn(f"/blob/{version}/", body)

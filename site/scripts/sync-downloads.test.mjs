@@ -256,6 +256,7 @@ test('only GitHub Actions or a rate-limited repository API may use GH_TOKEN, wit
 });
 
 test('production reports readiness and writes the build manifest only when ready', async t => {
+  let bundled = target.docker;
   setEnv(t, 'GITHUB_OUTPUT', 'fixture-output');
   setEnv(t, 'GH_TOKEN', '');
   t.mock.method(console, 'log', quiet);
@@ -263,7 +264,9 @@ test('production reports readiness and writes the build manifest only when ready
   t.mock.method(fs, 'readFile', async (file, encoding) => {
     if (file === 'missing') throw Object.assign(new Error(), { code: 'ENOENT' });
     if (file === 'previous') return JSON.stringify(old);
+    if (file === 'prior-cli') return JSON.stringify({ ...old, cli: 'v0.0.1' });
     if (file === 'malformed') return '{';
+    if (file.pathname?.endsWith('/internal/webui/version.go')) return `const historyIntroVersion = "${bundled}"\n`;
     return readFile(file, encoding);
   });
   const writes = [];
@@ -274,10 +277,17 @@ test('production reports readiness and writes the build manifest only when ready
   await assert.rejects(sync('malformed', '--production'), /Cannot read/);
   await sync('previous', '--production');
   await sync('missing', '--production');
-  assert.deepEqual(writes, [['fixture-output', 'ready=false\n'], ['fixture-output', 'ready=false\n']]);
+  request = productionFixtures({ candidates: [release('v99.0.0')] });
+  await sync('previous', '--production'); // CLI released ahead of its handbook
+  request = productionFixtures({ candidates: [] });
+  await sync('prior-cli', '--production'); // handbook ahead of the verified CLI
+  bundled = '99.0.0-beta';
   request = productionFixtures();
+  await sync('previous', '--production'); // shared UI notes ahead of the demo
+  assert.deepEqual(writes, Array(5).fill(['fixture-output', 'ready=false\n']));
+  bundled = target.docker;
   await sync('missing', '--production');
-  assert.deepEqual(writes.slice(2), [
+  assert.deepEqual(writes.slice(5), [
     [new URL('../src/download-versions.json', import.meta.url).pathname, { cli, ...target }],
     ['fixture-output', 'ready=true\n'],
   ]);

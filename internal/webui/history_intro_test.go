@@ -63,7 +63,7 @@ func TestDevPreviewScopeAndUpdateCheck(t *testing.T) {
 }
 
 func TestHistoryReleaseIntroOffline(t *testing.T) {
-	for _, seen := range []string{"", "ui-v0.1.16-beta", "ui-v0.2.0-beta", "ui-v0.2.1-beta"} {
+	for _, seen := range []string{"", "ui-v0.1.16-beta", "ui-v0.2.0-beta", "ui-v0.2.1-beta", "ui-v0.2.2-beta"} {
 		s := testBillServer(t, privateTestDir(t), newFakeStore(), &fakeGateway{})
 		s.opts.Version = bundledUITag
 		s.opts.UIReleasesURL = "invalid"
@@ -108,7 +108,7 @@ func introAction(s *Server, action, id string) int {
 func TestBundledIntroduction(t *testing.T) {
 	store := newFakeStore()
 	s := testBillServer(t, privateTestDir(t), store, &fakeGateway{})
-	const previous = "ui-v0.2.1-beta"
+	const previous = "ui-v0.2.2-beta"
 	s.opts.Version = previous
 	s.opts.UIReleasesURL = "invalid"
 	first := introCheck(t, s)

@@ -2,6 +2,8 @@
 
 第一次使用可从[项目首页](../README.md)选择版本，也可在[官网](https://ipgw-meta.unbalancedcat.cn/)体验使用虚构数据的桌面端、移动 WebUI 和命令行。桌面和 WebUI 使用 `ui-v*` 标签，CLI 和 Go SDK 使用 `v*` 标签。具体版本及下载文件请查看[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)。
 
+本版手册对应 CLI / SDK `v1.9.6` 和 `ui-v0.2.3-beta`，UI 内置同版内核。升级后仍显示旧版时先[核对命令路径](operations/offline-install.md#从-v01x-升级后仍显示旧版本)，再用 [`ipgw help mode`](reference/cli.md#分发模式与帮助)查看分发模式说明。手机访问 WebUI 时可在[底栏拖动切换分组](reference/webui.md#手机导航)。
+
 ## 安装与升级
 
 - [桌面客户端与 WebUI 安装、校验与升级须知](operations/ui-install.md)
@@ -38,7 +40,7 @@
 - [开发路线图](upgrade/roadmap.md) · [实施状态](upgrade/status.md) · [待办池与发版前检查](upgrade/backlog.md)
 - [发布手册](operations/release.md) · [独立 WebUI 构建信息](operations/release.md#独立-webui-构建信息) · [内部版本记录](upgrade/internal-versions.md) · [历史查询基准](operations/history-read-benchmarks.md)
 - [cli-dev 异机构建与验收（CLI / SDK、GUI、WebUI）](operations/cli-dev-testing.md)
-- [v1.9 CLI 换机验收清单](operations/v1.9-cli-verification.md)
+- [v1.9 CLI 换机验收清单](operations/v1.9-cli-verification.md) · [v1.9.6 与 ui-v0.2.3-beta 联合验收](operations/v1.9-cli-verification.md#release-196)
 - Windows 实机报告 · [第一阶段 `9b655645`](operations/2026-12-17-windows-acceptance.md) · [第二阶段 `56ede555`](operations/2026-12-17-windows-phase2-acceptance.md) · [本机最终验收 `f00a82ff` 与 W06 方案](operations/2026-12-17-windows-final-acceptance.md)
 - [BL-022 跨权限锁复用补测与发布建议（2026-12-18）](operations/2026-12-18-windows-bl022-acceptance.md)
 - [BL-054 日期选择器紧凑布局与智能定位（Windows 本机验收通过，2026-12-19）](operations/2026-12-18-bl054-date-picker.md)

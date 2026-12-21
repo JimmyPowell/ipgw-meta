@@ -5,7 +5,7 @@ revision: 2026-12-21
 
 # CLI 参考
 
-本文以 `v1.9.5` 为准。首次使用可先执行 `ipgw-meta status` 查询网关，或用 `ipgw-meta doctor` 做离线检查。`doctor --probe` 只增加一次匿名网关检查，不验证凭据。
+本文以 `v1.9.6` 为准。首次使用可先执行 `ipgw-meta status` 查询网关，或用 `ipgw-meta doctor` 做离线检查。`doctor --probe` 只增加一次匿名网关检查，不验证凭据。
 
 | 场景 | 命令 | 使用前确认 |
 |---|---|---|
@@ -34,10 +34,11 @@ revision: 2026-12-21
 ```text
 ipgw mode [show] [--json]            # 查看当前生效模式、来源优先级与 launcher.yaml 路径
 ipgw mode set <meta|legacy> [--json] # 原子写入 launcher.yaml 持久化切换默认模式
+ipgw help mode                       # 查看模式优先级和用法
 ipgw mode --help                     # 也可用 ipgw mode -h
 ```
 
-`v1.9.5` 可用 `ipgw mode --help`。本次源码为下次 CLI 发布增加同义命令 `ipgw help mode`，并在 `meta` 和 `legacy` 的 `ipgw help`、`ipgw --help` 中列出分发器命令。两种帮助写法共用 [`mode.help` JSON 输出](json-cli.md#分发器帮助)。如果 `ipgw -V` 仍显示旧版本，先[检查 PATH](../operations/offline-install.md#从-v01x-升级后仍显示旧版本)。
+从 `v1.9.6` 起，`meta` 和 `legacy` 下的 `ipgw help`、`ipgw --help` 都列出分发器命令。`ipgw help mode` 与 `ipgw mode --help` 等价，两种写法共用 [`mode.help` JSON 输出](json-cli.md#分发器帮助)。在 `v1.9.5` 上请用 `ipgw mode --help`。如果升级后 `ipgw -V` 仍显示旧版本，先[检查 PATH](../operations/offline-install.md#从-v01x-升级后仍显示旧版本)。
 
 ## CLI-TREE-001：现代命令树
 
@@ -154,7 +155,7 @@ ipgw-meta
 
 ## CLI-PROFILE-001：Profile
 
-v1.9 的 `profile export FILE` 必须指定 `--profile NAME` 或 `--all`。`profile import FILE` 默认预览，显式 `--yes` 才提交。使用 `--skip-existing` 跳过同名项，重复传入 `--credential NAME=env:VAR`、`NAME=file:ABS` 或 `NAME=prompt` 绑定新增项。从 v1.9.4 起，导入导出选项可放在唯一文件的前后或两侧。用 `--` 结束选项时，其后只能有一个文件名。重复或冲突的范围、空值、缺值及重复的同名凭据映射都会被拒绝。即使所有同名项均跳过，提交也会持锁复核源文件、目标配置和挂起的迁移。完整流程见[跨机导入导出](../operations/config-migration.md#profile-transfer)。
+v1.9 的 `profile export FILE` 必须指定 `--profile NAME` 或 `--all`。`profile import FILE` 默认预览，显式 `--yes` 才提交。使用 `--skip-existing` 跳过同名项，重复传入 `--credential NAME=env:VAR`、`NAME=file:ABS` 或 `NAME=prompt` 绑定新增项。导入导出选项可放在唯一文件的前后或两侧。用 `--` 结束选项时，其后只能有一个文件名。重复或冲突的范围、空值、缺值及重复的同名凭据映射都会被拒绝。即使所有同名项均跳过，提交也会持锁复核源文件、目标配置和挂起的迁移。完整流程见[跨机导入导出](../operations/config-migration.md#profile-transfer)。
 
 profile 是应用层概念，保存 username、可选 bind IP、switch policy、可选默认扫码渠道 `qr_provider`（`neu` 或 `wechat`）与 credential provider 引用，不保存密码。支持的 provider 为 `keyring`、`env`、`file` 和 `prompt`；command provider 不属于 v1。
 

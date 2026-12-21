@@ -69,7 +69,8 @@
 
 ## 编号与发布
 
-1. 本轮 CLI 验证包使用 `v1.9.5-dev.<短提交号>` 形式，UI 保留 `dev` 标识，显示 `0.1.23-beta · dev · 短提交号`。开发版只在本地验证，不创建发布标签、GitHub Release 或推送 Docker 镜像。
+1. 2026-12-18 收尾批次的 CLI 验证包使用 `v1.9.5-dev.<短提交号>` 形式，UI 保留 `dev` 标识，显示 `0.1.23-beta · dev · 短提交号`。开发版只在本地验证，不创建发布标签、GitHub Release 或推送 Docker 镜像。
 2. `v1.9.5` 与 `ui-v0.2.0-beta` 已从同一主线提交 `6eeb6fc` 发布。后续发版按[发布手册](../operations/release.md)核对内核、Docker 测试断言、安装说明与离线摘要。
 3. UI 保留三段数字和 `-beta` 后缀。`ui-v0.2.1-beta` 增加了官网入口，`ui-v0.2.2-beta` 已将入口和复制地址切换到[新官网](https://ipgw-meta.unbalancedcat.cn/)。两版均沿用 `v1.9.5` 内核。旧版入口保留 301 跳转，见[官网运维](../operations/website.md#旧域名兼容)。
-4. 下一批功能目标为 `ui-v0.3.0-beta`。稳定版 `1.0.0` 的时机另行评估。TUI 独立在 v1.10 开发。
+4. `v1.9.6` 与 `ui-v0.2.3-beta` 按[联合验收安排](../operations/v1.9-cli-verification.md#release-196)核对。UI 内置内核为 `v1.9.6`。发版前的离线复查使用主线 `a8c16c0`，正式包以两枚签名标签所指提交为准。开发版 UI 的 `0.1.23-beta` 标识与公开版本分别维护。
+5. 下一批功能目标为 `ui-v0.3.0-beta`。稳定版 `1.0.0` 的时机另行评估。TUI 独立在 v1.10 开发。

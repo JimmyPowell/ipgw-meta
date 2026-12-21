@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-V1
-revision: 2026-12-18
+revision: 2026-12-21
 ---
 
 # Go SDK 参考
@@ -10,7 +10,7 @@ module：`github.com/UnbalancedCat/ipgw-meta`
 
 ### 只读查询示例
 
-以下示例适用于 `v1.9.5`。在已初始化的 Go 模块中运行 `go get github.com/UnbalancedCat/ipgw-meta@v1.9.5` 选定公开版本。示例只查询一次网关，不读取账号配置或打印身份信息。
+以下示例适用于 `v1.9.6`，公共 SDK 接口与 `v1.9.5` 一致。在[发布列表](https://github.com/UnbalancedCat/ipgw-meta/releases)确认目标版本后，在已初始化的 Go 模块中运行 `go get github.com/UnbalancedCat/ipgw-meta@v1.9.6`。示例只查询一次网关，不读取账号配置或打印身份信息。
 
 ```go
 package main

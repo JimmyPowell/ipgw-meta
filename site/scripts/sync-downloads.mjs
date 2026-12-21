@@ -226,7 +226,18 @@ export async function sync(previousFile, mode) {
   } catch (error) {
     if (!production || error.code !== 'ENOENT') throw new Error('Cannot read the previous download manifest');
   }
-  const next = production ? await planProduction(previous, publicRequest, warn) : await discover(previous, publicRequest, warn);
+  let next = production ? await planProduction(previous, publicRequest, warn) : await discover(previous, publicRequest, warn);
+  if (production && next) {
+    // The demo imports the client's bundled notes. Keep the last complete deployment
+    // until the published handbook, verified downloads and those notes agree.
+    const published = JSON.parse(await fs.readFile(manifest, 'utf8'));
+    const source = await fs.readFile(new URL('../../internal/webui/version.go', import.meta.url), 'utf8');
+    const bundled = source.match(/^const historyIntroVersion = "([^"]+)"$/m)?.[1];
+    if (next.cli !== published.cli || next.ui !== published.ui || next.ui !== 'ui-v' + bundled) {
+      warn('Waiting for the release handbook and bundled UI notes to match verified downloads. Holding the entire site.');
+      next = null;
+    }
+  }
   if (next) {
     await fs.writeFile(manifest, JSON.stringify(next, null, 2) + '\n');
     console.log('Selected downloads', next);

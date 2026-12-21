@@ -5,9 +5,10 @@ revision: 2026-12-21
 
 # 配置迁移操作手册
 
-## 从旧版升级到 v1.9.5
+<a id="从旧版升级到-v195"></a>
+## 从旧版升级到 v1.9.6
 
-升级后先核对 `ipgw -V` 与 `ipgw-meta -V`。如果短命令仍指向旧程序，请先[检查 PATH](offline-install.md#从-v01x-升级后仍显示旧版本)。版本一致后，用 `ipgw mode` 查看[启动模式和来源](../reference/cli.md#分发模式与帮助)。切换模式不迁移账号，也不会修正搜索路径。
+升级后先核对 `ipgw -V` 与 `ipgw-meta -V`。如果短命令仍指向旧程序，或安装器提示 `PATH shadowing`，请先[检查 PATH](offline-install.md#从-v01x-升级后仍显示旧版本)。版本一致后，用 `ipgw mode` 查看[启动模式和来源](../reference/cli.md#分发模式与帮助)，用 `ipgw help mode` 查看切换方法。切换模式不迁移账号，也不会修正搜索路径。
 
 新安装默认进入 `meta` 模式，原有安装保留已选模式。同机升级可继续使用原配置。跨机迁移请先预览，再为每个新增账号指定目标机的凭据来源。前台保活仅支持环境变量和受限文件，退出时保留校园网连接。
 
@@ -28,7 +29,7 @@ ipgw-meta profile import campus.json
 ipgw-meta profile import campus.json --credential campus=env:IPGW_KEY --yes
 ```
 
-v1.9.5 支持选项与文件混排，例如 `profile import --skip-existing profiles.json --credential campus=prompt -y`。同一账号只能指定一次映射，不接受重复范围、缺值、多个文件或用于迁移的 `--bind-ip`。`--` 后只接受一个文件名，例如 `profile export --all -- -backup.json`。仍拒绝疑似明文密码参数，以 `-p` 开头的文件名请加 `./` 或 Windows 的 `.\` 前缀。
+选项可以放在文件名前后，例如 `profile import --skip-existing profiles.json --credential campus=prompt -y`。同一账号只能指定一次映射，不接受重复范围、缺值、多个文件或用于迁移的 `--bind-ip`。`--` 后只接受一个文件名，例如 `profile export --all -- -backup.json`。仍拒绝疑似明文密码参数，以 `-p` 开头的文件名请加 `./` 或 Windows 的 `.\` 前缀。
 
 交换文件是上限 1 MiB 的独立 JSON 对象。`schema_version` 为整数 1，`profiles` 是非空数组，每项含 `name`、`username`，可选 `qr_provider` 和布尔 `default`。最多一个默认项。拒绝同名条目、重复键、未知字段、非法值和追加文档。它与旧配置迁移及 UI 备份格式各自独立。
 

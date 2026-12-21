@@ -539,6 +539,7 @@
 ### `BL-036` 历史同步暂停与重试用例偶发失败
 
 - **状态**　`待处理`，保留对原偶发失败的跟踪。异机未留下具体失败断言，暂不能将其归因于锁时限、等待标记或 BL-022。
+- **联合发版前复查**　2026-12-21，`a8c16c0`，Windows amd64、Go 1.27.0。`TestHistoryStartLockUnavailablePauseAndRetry` 和 `TestHistoryAdmissionTick` 在普通模式及 `-race` 下各运行 100 轮（`-count=100 -failfast`），均通过。原偶发失败未复现，未取得首次失败断言。
 - **UI 补丁复测**　2026-12-20，Windows amd64、Go 1.27.0。沙箱首次在测试夹具初始化时无法读取本机凭据用途记录，未进入重试断言。在本机独立运行 `TestHistoryStartLockUnavailablePauseAndRetry`（`-count=100 -failfast`）通过 100/100，原偶发失败仍未复现。
 - **独立复现与修复**　`91a71b80`。账号 A 短暂未取得锁时，账号 B 的单独检查曾清空全局等待标记，导致 A 错过下一次 2 秒复查。`TestHistoryAdmissionTick/another-account` 在旧实现失败，新实现通过。只允许没有新等待的全量检查清除标记。未延长取锁时限或提高重试频率。
 - **本轮验证**　原用例普通与 race 各 100 次通过。使用单服务实例内可控的取锁结果，分别测试立即准入、探测或启动阶段短暂占用、其他账号触发、暂停、取消与撤销。失败报告按阶段记录脱敏状态及次数。[异机清单](../operations/cli-dev-testing.md#第四轮专项)要求保留首个失败断言。
@@ -597,6 +598,7 @@
 ### `BL-044` 换号失败的退出码分类
 
 - **状态**　`待处理`，已完成分类核对和阶段标注，首例原因未确认。
+- **联合发版前复查**　2026-12-21，`a8c16c0`，Windows amd64、Go 1.27.0。`TestSwitchFailureClassification` 和 `TestSwitchProtocolAdvice` 离线运行 100 轮（`-count=100 -failfast`），均通过。未用真实账号换号，B2 首次失败阶段仍未知。
 - **实机依据**　[第二阶段 B2 首次异常](../operations/2026-12-17-windows-phase2-acceptance.md#首次异常与复测)。操作者报告误输目标账号的密码，终端显示退出码 `6`，独立复查为离线。未采集失败阶段或底层错误码。恢复后两个方向换号均成功。
 - **排查入口**　沿换号路径检查 [CAS 错误识别](../../internal/cas/challenge.go)、错误传递及 [CLI 退出码映射](../../internal/cli/render.go)。先区分明确拒绝凭据、无法识别响应及其他失败阶段。仅凭离线结果无法判定原因。
 - **验收**　用合成数据分别覆盖明确认证拒绝和协议结构异常，核对 [CLI-EXIT-001](../reference/cli.md#cli-exit-001稳定退出码) 的 `authentication` → `4`、`protocol_changed` → `6`，以及 JSON 错误码与换号失败后的会话状态。若无法复现，保留首例和未确定的原因。无需用真实账号试错或保存原始响应。
@@ -700,7 +702,7 @@
 
 ### `BL-058` 连续打包导致后续平台的 Go 构建信息误标 `vcs.modified=true`
 
-- **状态**　`已处理`。本地验收通过，随下次 UI 发布生效。保留已发布的 `ui-v0.2.2-beta` 标签和附件。
+- **状态**　`已处理`。本地验收通过，纳入 `ui-v0.2.3-beta` 打包流程。保留已发布的 `ui-v0.2.2-beta` 标签和附件。
 - **现象**　用 `go version -m` 核对独立 WebUI 发布包，首个 Linux amd64 的 `vcs.modified=false`，后续 Linux arm64、macOS arm64、Windows amd64 均为 `true`。四个程序的 `vcs.revision` 均与标签指向的提交 `86ae012` 一致。
 - **根因与复现**　[UI 发布流程](../../.github/workflows/release-gui.yml)原先在同一检出目录中顺序交叉编译。干净检出时单独构建 Linux arm64 得到 `false`，按发布顺序在 `dist/stage-linux-amd64/` 和 `dist/web-out/` 生成程序、许可证副本和归档后再编译，标记变为 `true`。Git 只列出这三个未跟踪文件，受版本控制的文件没有变化。
 - **修复**　将各平台暂存目录与归档目录移至 `RUNNER_TEMP`，上传步骤直接读取本次生成的目录。逐个检查程序的 `vcs.revision` 与标签所指提交一致且 `vcs.modified=false`，不符合时中止打包。
@@ -708,7 +710,7 @@
 
 ### `BL-059` 从 `v0.1.x` 升级安装后，旧版 `PATH` 路径遮蔽新版 `ipgw` 导致仍运行旧版本
 
-- **状态**　`已处理`。本地验收通过，随下次 CLI 发布生效。
+- **状态**　`已处理`。本地验收通过，纳入 `v1.9.6` 安装脚本。
 - **现象**　旧版 `v0.1.3` 执行 `ipgw -V` 会提示新版本 `v1.9.5`，但因发布包命名由 `ipgw-<os>-<arch>.zip` 变更为三入口原子包 `ipgw-meta-<os>-<arch>.zip`，旧版 `ipgw update` 无法跨大版本热更新。用户改用新版官方脚本完成安装后，在当前或新终端运行 `ipgw -V` 依然命中旧版 `v0.1.3`。
 - **根因**　Windows 旧版 `v0.1.x` 将 `ipgw.exe` 安装在 `%USERPROFILE%\.ipgw\bin` 并写入用户 `PATH`；此前的 [Windows 安装脚本](../../install.ps1)将入口目录改为 `%LOCALAPPDATA%\IPGW-Meta\bin` 并采用末尾追加 `PATH`，优先级低于排在前面的旧目录。脚本虽检测 `%USERPROFILE%\.ipgw` 以保留 `launcher.yaml` 为 `legacy` 模式，却未检测或提示旧 `%USERPROFILE%\.ipgw\bin\ipgw.exe` 遮蔽新版。Linux 和 macOS 也可能受影响。旧版若安装于 `/usr/local/bin/ipgw`，且 `PATH` 中 `/usr/local/bin` 优先于新版 `$HOME/.local/bin`，同样会被旧版遮蔽。
 - **修复**　[Windows](../../install.ps1) 和 [Unix](../../install.sh) 安装脚本在事务提交后检查 `ipgw` 的实际解析路径，不执行旧程序。发现遮蔽时显示实际路径、新入口和调整顺序的方法，不自动删除旧配置或重排用户路径。同步更新[安装手册](../operations/offline-install.md)与[官网 CLI 指南](../../site/src/content/docs/getting-started/cli.md)。
@@ -716,7 +718,7 @@
 
 ### `BL-060` `ipgw help` / `--help` 未展示 `ipgw mode` 与 `ipgw mode set <meta|legacy>`
 
-- **状态**　`已处理`。本地验收通过，随下次 CLI 发布生效。
+- **状态**　`已处理`。本地验收通过，纳入 `v1.9.6` 分发器与 CLI 帮助。
 - **现象**　执行 `ipgw help` 或 `ipgw --help`（特别是从旧版升级后默认处于 `legacy` 模式时）看不到 `ipgw mode` 与 `ipgw mode set <meta|legacy>` 的命令说明，执行 `ipgw help mode` 也无法查到模式切换帮助。
 - **根因**　分发器原先将 `help mode` 转发给子入口。两套帮助列表均未完整列出分发器提供的模式命令。
 - **修复**　[两种模式的顶层帮助](../../internal/cli/help.go)共用分发器命令列表，明确区分查看和持久切换。[分发器](../../internal/launcher/launcher.go)直接处理 `ipgw help mode`，与 `ipgw mode -h`、`ipgw mode --help` 共用输出，支持显式指定 `--mode`。

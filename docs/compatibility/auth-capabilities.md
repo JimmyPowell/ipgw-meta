@@ -1,9 +1,13 @@
 ---
 plan_id: IPGW-META-1X
-revision: 2026-12-18
+revision: 2026-12-21
 ---
 
 # 认证能力矩阵
+
+## v1.9.6 与 ui-v0.2.3-beta 的证据范围
+
+本轮未改变认证方式、登录成功判据或后台授权条件。发版前在 `a8c16c0` 离线复查了[换号失败分类](../upgrade/backlog.md#bl-044-换号失败的退出码分类)和[历史同步暂停与重试](../upgrade/backlog.md#bl-036-历史同步暂停与重试用例偶发失败)。本次正式包的校园网复核按[联合验收安排](../operations/v1.9-cli-verification.md#release-196)另行记录，未实测项为 `live_unverified`。
 
 ## v1.9.5 与 ui-v0.2.0-beta 的证据范围
 

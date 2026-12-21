@@ -1,6 +1,6 @@
 ---
 plan_id: IPGW-META-1X
-revision: 2026-12-20
+revision: 2026-12-21
 ---
 
 # WebUI 与自动重连参考（`ipgw-web`）
@@ -15,33 +15,31 @@ revision: 2026-12-20
 
 ## 界面一览
 
-以下为 `ui-v0.2.2-beta` 的界面示例。账号、地址、账单和活动记录均为虚构数据。图中的保存和同步均为示例账号主动开启。
+以下为 `ui-v0.2.3-beta` 的界面示例。账号、地址、账单和活动记录均为虚构数据。历史设置图中的示例账号已开启持久保存，自动同步仍关闭。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/ui-v0.2.2-beta/overview-dark.png">
-  <img src="../assets/screenshots/ui-v0.2.2-beta/overview.png" width="100%" alt="桌面端在线首页，展示流量、余额、自动重连规则和近期活动">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/ui-v0.2.3-beta/overview-dark.png">
+  <img src="../assets/screenshots/ui-v0.2.3-beta/overview.png" width="100%" alt="桌面端在线首页，展示流量、余额、自动重连规则和近期活动">
 </picture>
 
 | 网络网卡 | 自动重连 |
 |---|---|
-| ![分别检查各网卡出口](../assets/screenshots/ui-v0.2.2-beta/network.png) | ![在线、已暂停和已关闭的规则](../assets/screenshots/ui-v0.2.2-beta/reconnect.png) |
+| ![分别检查各网卡出口](../assets/screenshots/ui-v0.2.3-beta/network.png) | ![在线、已暂停和已关闭的规则](../assets/screenshots/ui-v0.2.3-beta/reconnect.png) |
 | **全年用量** | **结算趋势** |
-| ![上网明细的日历热力图](../assets/screenshots/ui-v0.2.2-beta/heatmap.png) | ![各笔结算账单的流量](../assets/screenshots/ui-v0.2.2-beta/bills.png) |
+| ![上网明细的日历热力图](../assets/screenshots/ui-v0.2.3-beta/heatmap.png) | ![各笔结算账单的流量](../assets/screenshots/ui-v0.2.3-beta/bills.png) |
 | **通用偏好** | **账单与历史** |
-| ![窗口、启动和外观设置](../assets/screenshots/ui-v0.2.2-beta/settings.png) | ![按账号选择持久保存类别、期限和同步来源](../assets/screenshots/ui-v0.2.2-beta/history-settings.png) |
+| ![窗口、启动和外观设置](../assets/screenshots/ui-v0.2.3-beta/settings.png) | ![按账号选择持久保存类别、期限和同步来源](../assets/screenshots/ui-v0.2.3-beta/history-settings.png) |
 | **运行日志** | **系统托盘** |
-| ![按级别和来源筛选日志](../assets/screenshots/ui-v0.2.2-beta/logs.png) | <img src="../assets/screenshots/ui-v0.2.2-beta/tray.png" width="260" alt="托盘快捷面板"> |
+| ![按级别和来源筛选日志](../assets/screenshots/ui-v0.2.3-beta/logs.png) | <img src="../assets/screenshots/ui-v0.2.3-beta/tray.png" width="260" alt="托盘快捷面板"> |
 
 | 手机端首页 | 手机端账单 | 手机端关于页 |
 |---|---|---|
-| ![手机端登录与重连](../assets/screenshots/ui-v0.2.2-beta/mobile-overview.png) | ![结算账单中的日期范围筛选](../assets/screenshots/ui-v0.2.2-beta/mobile-billing.png) | ![官网入口、界面和协议内核版本](../assets/screenshots/ui-v0.2.2-beta/mobile-about.png) |
-
-窄屏布局仅在非桌面模式、浏览器视口小于 640 px 时启用。桌面客户端始终保留侧边栏布局。
+| ![手机端登录与重连](../assets/screenshots/ui-v0.2.3-beta/mobile-overview.png) | ![结算账单中的日期范围筛选](../assets/screenshots/ui-v0.2.3-beta/mobile-billing.png) | ![官网入口、界面和协议内核版本](../assets/screenshots/ui-v0.2.3-beta/mobile-about.png) |
 
 <details>
 <summary>维护者复拍说明</summary>
 
-用[离线演示](../operations/website.md)的虚构账号复拍，禁止连接真实账号。先核对演示和下载清单的 UI 版本，再从仓库根目录执行 `npm --prefix site run build`，用 `npm --prefix site run preview -- --host 127.0.0.1 --port 4392` 启动预览。另开终端执行 `node web/demo-e2e/capture-documents.mjs 4392 --repository`，端口按预览实际输出调整。
+用[离线演示](../operations/website.md#文档与仓库截图)的虚构账号复拍，禁止连接真实账号。发版前应在单独的临时副本中准备候选图。官网版本已对齐时，从仓库根目录执行 `npm --prefix site run build`，用 `npm --prefix site run preview -- --host 127.0.0.1 --port 4392` 启动预览。另开终端执行 `node web/demo-e2e/capture-documents.mjs 4392 --repository`，端口按预览实际输出调整。
 
 脚本会更新官网文档的深浅色图，并在 `docs/assets/screenshots/<UI 标签>/` 生成仓库画廊。检查新图和版本后更新 README 与本页的相对路径，保留旧版归档。重新构建官网，核对正文、放大图和深浅色切换。
 
@@ -49,9 +47,18 @@ Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，�
 
 </details>
 
+### 手机导航
+
+浏览器视口宽度小于 640 px 时，WebUI 使用底栏和顶部标题栏。桌面客户端始终保留侧边栏。
+
+1. 点按底栏的「状态」「配置」或「系统」。也可以按住指示器左右拖动，预览选中项，松手切换分组。手势被系统取消时保留原页面。
+2. 点顶部标题进入组内页面。例如，查看账单选「状态 → 套餐与账单」，管理重连选「配置 → 自动重连」，查看版本选「系统 → 关于」。标题排不下时可左右滑动，切页后会自动显示当前标题。
+
+底栏采用半透明玻璃效果。全屏、从主屏幕独立打开或浏览器工具栏收起时，底栏会为系统手势留出空间。浏览器支持减少动态效果、降低透明度或增强对比度等系统偏好时，界面会相应简化动画或改用实色底栏。
+
 ## 一键安装（GUI / WebUI）
 
-桌面端与 WebUI 共用 `ui-v*` 版本线。请从 [GitHub Releases](https://github.com/UnbalancedCat/ipgw-meta/releases) 选择所需版本。`ui-v0.2.2-beta` 沿用 `v1.9.5` 内核，升级前请查看[选包、校验和兼容性提醒](../operations/ui-install.md)。
+桌面端与 WebUI 共用 `ui-v*` 版本线。请从 [GitHub Releases](https://github.com/UnbalancedCat/ipgw-meta/releases) 选择所需版本。`ui-v0.2.3-beta` 内置 `v1.9.6` 内核，升级前请查看[选包、校验和兼容性提醒](../operations/ui-install.md)。
 
 从桌面或宽屏 WebUI 的「设置与安全」进入「版本与安全更新」，手机端从「系统 → 关于」进入。点击「[IPGW-Meta 官网 ↗](https://ipgw-meta.unbalancedcat.cn/)」可查看文档和下载。桌面端用系统浏览器打开，WebUI 用新标签页打开。若页面未打开，点击「复制网址」即可复制 `https://ipgw-meta.unbalancedcat.cn/`。官网在线演示只提示「已在官网」。
 
@@ -119,7 +126,7 @@ docker compose up -d
 ```
 
 **镜像标签与升级**：
-- 预发布阶段默认使用浮动标签 `beta`，自动指向最新 `ui-v*` 预发布版本。发布正式版时不会更新 `beta`。正式版发布后可切换为 `latest` / `X.Y`。如需锁定具体版本，请先确认目标标签（如 `0.2.2-beta`）已在所选镜像仓库发布。
+- 预发布阶段默认使用浮动标签 `beta`，自动指向最新 `ui-v*` 预发布版本。发布正式版时不会更新 `beta`。正式版发布后可切换为 `latest` / `X.Y`。如需锁定具体版本，请先确认目标标签（如 `0.2.3-beta`）已在所选镜像仓库发布。
 - Docker 不会自动替换本地缓存的浮动标签，升级时执行：
   ```bash
   docker compose pull && docker compose up -d
@@ -371,7 +378,7 @@ Windows 桌面静默读取最多等待 5 秒。只有钥匙串暂时不可用时
 受限文件位于运行端配置目录的 `secrets` 下，内容未加密。每次输入只保存账号和偏好。输入新凭据时默认统一身份认证密码，已有引用默认使用时确认，编辑时可以保留当前引用。网关专用的 [IPGW Key](https://ipgw.neu.edu.cn/ipgw-key/) 无法查询账单或设备，可改用扫码或本次输入[统一身份认证密码](https://pass.neu.edu.cn/tpass/pwd)。服务管理页只接收部署者提供的 WebUI 管理令牌。
 
 - 桌面用已鉴权的 `POST /api/v1/desktop/open-help` 打开系统浏览器。`target` 仅支持 `cas_reset`、`ipgw_key` 和 `website`。其中 `website` 固定打开 [IPGW-Meta 官网](https://ipgw-meta.unbalancedcat.cn/)，接口不接受自定义地址。独立 WebUI 在访问者浏览器中打开新标签页。
-- `ui-v0.2.2-beta` 的官网入口和「复制网址」使用同一个内置地址，运行时不从 GitHub About 读取网址。`ui-v0.2.1-beta` 内置的 `https://ipgw.unbalancedcat.cn/` 通过 301 永久重定向到新官网，全程使用 HTTPS。
+- 从 `ui-v0.2.2-beta` 起，官网入口和「复制网址」使用同一个内置地址，运行时不从 GitHub About 读取网址。`ui-v0.2.1-beta` 内置的 `https://ipgw.unbalancedcat.cn/` 通过 301 永久重定向到新官网，全程使用 HTTPS。
 - 新增时传 `create_only=true` 和可选 `default_if_first=true`，仅在原配置为空时自动设为默认。添加同步配置不设置默认。删除默认项时可向 `DELETE /api/v1/profiles/{name}` 传 `successor`，省略则清空。删除与接替在同一次配置提交中完成。
 - 更换凭据创建新的独立条目。旧文件由用户手动清理，旧钥匙串项在同一配置文件中仍有引用时保留，其他配置文件无法判断。`cleanup_warning` 表示需要核对旧项。发生 `purpose_save_failed` 或 `commit_uncertain` 时先重新读取配置，再决定是否需要重试。用途声明与授权仍按 [ADR-0036](../architecture/decisions/ADR-0036-ui-background-authorization.md) 分开处理。
 - 正式安装首次进入首页时静默建立版本基线，首次进入「套餐与账单」可关闭引导卡片。有旧版本记录的升级用户看到「本次更新」，只有账号或历史的用户看到「本版新内容」。已配置保存或同步时隐藏设置推荐。

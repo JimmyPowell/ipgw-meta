@@ -109,7 +109,7 @@ func TestUpdateCheckOnlyChecksUIReleases(t *testing.T) {
 				t.Fatalf("UI release URL = %q, want the eligible UI release page", ui.ReleaseURL)
 			}
 			core := envelope.Data.Core
-			if len(core) != 3 || string(core["current_version"]) != `"v1.9.5"` ||
+			if len(core) != 3 || string(core["current_version"]) != `"v1.9.6"` ||
 				string(core["platform"]) != fmt.Sprintf("%q", platform) || string(core["update_available"]) != "false" {
 				t.Fatalf("expected only installed core version, platform and update_available=false, got %s", response.Body.String())
 			}
