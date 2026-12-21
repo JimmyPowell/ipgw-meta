@@ -273,7 +273,7 @@ test("download streams keep their rhythm on narrow screens and their position ac
       expect(await install.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await expect(install.locator(".install-stream")).toHaveCSS("pointer-events", "none");
       await expect(install.locator(".install-stream")).toHaveCSS("z-index", "-1");
-      await expect(install.locator(".command button")).toBeEnabled();
+      await expect(install.locator(".command-copy")).toBeEnabled();
     }
     const before = await samples();
     if (previous) {

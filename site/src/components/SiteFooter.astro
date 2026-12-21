@@ -2,13 +2,17 @@
 import { ArrowUpRight } from 'lucide-react';
 import { repository, downloadVersions } from '../releases';
 
+import { website } from '../changelog';
 const docs = Astro.locals.starlightRoute.hasSidebar;
 ---
 <footer id="footer" class="site-footer" data-pagefind-ignore>
   <div>
     <a class="wordmark" href="/"><img src="/logo.png" alt="" width="32" height="32"/>IPGW-Meta</a>
     <p>东北大学校园网非官方开源客户端</p>
-    <a href={repository + '/blob/main/LICENSE'}>MIT License</a>
+    <div class="site-meta">
+      <a href={website.href}>官网 {website.version}</a>
+      <a href={repository + '/blob/main/LICENSE'}>MIT License</a>
+    </div>
   </div>
   <nav aria-label="产品">
     <strong>产品</strong>
@@ -27,7 +31,7 @@ const docs = Astro.locals.starlightRoute.hasSidebar;
     <strong>项目</strong>
     <a href={repository}>GitHub</a>
     <a href={repository + '/issues'}>反馈问题</a>
-    <a href={repository + '/blob/main/docs/architecture/security.md'}>安全说明</a>
+    <a href="/guides/security/">安全说明</a>
   </nav>
   <nav class="related" aria-label="相关站点">
     <strong>相关站点</strong>
@@ -44,7 +48,7 @@ const docs = Astro.locals.starlightRoute.hasSidebar;
   }
   p { margin: .65rem 0; text-wrap: balance; }
   .related a { display: inline-flex; align-items: center; gap: .18rem; }
-  nav { display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; }
+  nav, .site-meta { display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; }
   strong { color: var(--ink); font-weight: 600; }
   a:hover { text-decoration: underline; text-underline-offset: .2em; }
   @media (max-width: 940px) {

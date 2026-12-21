@@ -11,6 +11,8 @@ description: 安装命令行客户端，完成首次登录、网络诊断、前�
 
 <a href="/#demo" data-demo-scene="cli">体验命令行</a>
 
+第一次使用可以按[快速上手](/cli/start/)查询状态，或查看[命令行手册](/cli/overview/)。
+
 ## 安装
 
 Windows、Linux、macOS 都有 x64 和 ARM64 版本。在首页[下载与安装](/#install)选择「命令行 CLI」和目标平台。复制在线安装命令到目标设备的 PowerShell 或 Bash，确认来源后执行。命令会下载并运行所示版本的脚本，脚本按本机架构下载并校验归档。
@@ -93,11 +95,11 @@ ipgw-meta profile add campus --username 20260001 --credential-provider prompt --
 
 ## 检查更新与自动化
 
-旧版 Windows 用户若曾在 `v1.5.0` 至 `v1.8.1` 用过内置自更新，请先按原路径用新版安装器覆盖安装一次，详见[旧版安装恢复](https://github.com/UnbalancedCat/ipgw-meta/blob/v1.9.5/docs/operations/offline-install.md#旧版-windows-安装迁移与恢复)。
+旧版 Windows 用户若曾在 `v1.5.0` 至 `v1.8.1` 用过内置自更新，请先按原路径用新版安装器覆盖安装一次，详见[旧版安装恢复](/guides/verify/#旧版-windows-恢复)。
 
 只想查看可用版本时运行 `ipgw-meta update --check`。执行 `ipgw-meta update` 并确认后，客户端会校验发布包，整体替换三个入口，失败时回滚。查看 [CLI 自更新规范（ADR-0030）](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/architecture/decisions/ADR-0030-self-update-trust-and-atomic-apply.md)。
 
-脚本可用 `ipgw-meta --json status` 获取结构化结果。参数、退出码及集成方式详见 [CLI 参考](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/cli.md)、[JSON CLI 契约](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/json-cli.md)和 [Go SDK 参考](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/go-sdk.md)。
+脚本可用 `ipgw-meta --json status` 获取结构化结果。参数、退出码及集成方式详见 [CLI 参考](/cli/commands/)、[JSON CLI 契约](/developer/json/)和 [Go SDK 参考](/developer/sdk/)。
 
 ## 卸载
 

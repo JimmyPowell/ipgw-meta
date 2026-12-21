@@ -1,0 +1,39 @@
+---
+import { versions, sources } from '../contracts.json';
+import { repository } from '../releases';
+const { cli, ui } = versions;
+const path = Astro.url.pathname.slice(1).replace(/\/$/, '');
+const web = [ui,'reference/webui'];
+const headless = [cli,'runbooks/headless-auth'];
+const routes: Record<string, string[][]> = {
+  'getting-started/desktop-gui': [[ui, 'operations/ui-install']],
+  'getting-started/web-docker': [[ui, 'dockerhub']],
+  'getting-started/cli': [[cli,'operations/offline-install']],
+  'getting-started/migration': [[cli,'operations/config-migration']],
+  'guides/verify': [[ui,'operations/ui-install'],[cli,'operations/offline-install']],
+  'guides/proxy': [[cli,'runbooks/tun-troubleshooting']],
+  'guides/auth-methods': [[cli,'compatibility/auth-capabilities']],
+  'guides/security': [[cli,'architecture/protocol-correctness'],[ui,'architecture/security'],headless],
+  'guides/network-and-reconnect': [web,headless],
+  'guides/web-service': [web,[ui,'dockerhub']],
+  'guides/devices-and-billing': [web],
+  'guides/upgrade-020': [['ui-v0.2.0-beta','operations/ui-install']],
+  'developer/overview': [[cli,'reference/go-sdk'],web],
+  'developer/sdk': [[cli,'reference/go-sdk']],
+  'developer/http': [web],
+  'developer/events': [web],
+};
+const refs = routes[path] ?? (path.startsWith('cli/') ? [[cli,'reference/cli']] :
+  path.startsWith('developer/') ? [[cli,'reference/json-cli']] : []);
+for (const [tag, doc] of refs) {
+  if (!Object.hasOwn(sources[tag as keyof typeof sources] ?? {}, doc)) throw Error('Missing source: ' + doc);
+}
+---
+{refs.length > 0 && <div class="sources" data-pagefind-ignore>
+  适用 {[...new Set(refs.map(([tag])=>tag))].join(' · ')}
+  {refs.map(([tag,doc])=><a href={repository + '/blob/' + tag + '/docs/' + doc + '.md'}>{refs.length === 1 ? 'GitHub 原文' : doc.split('/').pop()} ↗</a>)}
+</div>}
+<style>
+.sources { display:flex; flex-wrap:wrap; gap:.2rem .8rem; font-size:.85rem; color:var(--copy); margin-bottom:1rem }
+.sources a { color:inherit; text-underline-offset:.22em }
+</style>

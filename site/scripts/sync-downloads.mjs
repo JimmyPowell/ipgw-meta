@@ -173,7 +173,7 @@ async function verifyTarget({ ui, docker }, request, warn) {
 export async function planProduction(previous, request = publicRequest, warn = console.warn) {
   const target = productionTarget(
     await fs.readFile(new URL('../../web/src/demo/releases.ts', import.meta.url), 'utf8'),
-    await fs.readFile(new URL('../src/content/docs/changelog.md', import.meta.url), 'utf8'),
+    await fs.readFile(new URL('../src/content/docs/changelog/ui.md', import.meta.url), 'utf8'),
   );
   const bootstrap = previous === undefined;
   const baseline = bootstrap ? JSON.parse(await fs.readFile(manifest, 'utf8')) : previous;

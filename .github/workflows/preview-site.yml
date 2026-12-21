@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -37,6 +38,7 @@ jobs:
         run: |
           npm --prefix web ci
           npm --prefix site ci
+          npm --prefix site run contracts:verify
           node --test site/scripts/sync-downloads.test.mjs
           npm --prefix web run typecheck
           npm --prefix site run typecheck

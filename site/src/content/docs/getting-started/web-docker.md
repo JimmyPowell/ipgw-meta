@@ -30,7 +30,7 @@ description: 用 Docker Compose 在 NAS 或软路由部署 WebUI，或在本机�
 
 - 用 Caddy、Nginx 或 Nginx Proxy Manager 提供 HTTPS，再转发到 WebUI 的 `19234` 端口。让后端端口只对代理可达，浏览器从 HTTPS 入口提交令牌或校园网凭据。
 - 将 `.env` 中的 `IPGW_WEB_TRUST_PROXY` 设为 `true`，并将 `IPGW_WEB_TRUSTED_PROXIES` 限定为代理实际连接服务时使用的来源 IP 或 CIDR。启用代理支持却留空地址范围会信任任意来源的代理头。
-- 代理需要覆盖 `X-Forwarded-Proto` 为 `https`，并保留浏览器访问的完整主机名和端口。修改后重建容器。命令行或环境变量覆盖的设置会在「设置与安全 → 反向代理与访问安全」中锁定。详见[反向代理与访问安全](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/dockerhub.md#反向代理与访问安全)。
+- 代理需要覆盖 `X-Forwarded-Proto` 为 `https`，并保留浏览器访问的完整主机名和端口。修改后重建容器。命令行或环境变量覆盖的设置会在「设置与安全 → 反向代理与访问安全」中锁定。详见[反向代理与访问安全](/guides/web-service/#反向代理)。
 
 :::caution
 请勿通过明文 HTTP 提交管理令牌、账号密码或 IPGW Key。实例管理员可以读取服务端保存的账单历史和未加密的受限文件。共享 WebUI 前请核对访问范围。
@@ -62,7 +62,7 @@ bash ./install-ui.sh --version ui-v0.2.2-beta --component web
 ipgw-web
 ```
 
-在本机浏览器里可打开 `localhost:19234` 查看界面。服务默认只监听本机回环地址。直接运行时默认不启用 `--keepalive`，已保存的规则仍会生效。跨设备访问前配置管理令牌和 HTTPS 入口。如需改监听地址或从文件读取管理员令牌，见 [WebUI 启动参数](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/reference/webui.md#启动参数与环境变量)和 [WebUI 安全边界](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/architecture/security.md#sec-webui-001webui-与保活安全边界)。
+在本机浏览器里可打开 `localhost:19234` 查看界面。服务默认只监听本机回环地址。直接运行时默认不启用 `--keepalive`，已保存的规则仍会生效。跨设备访问前配置管理令牌和 HTTPS 入口。如需改监听地址或从文件读取管理员令牌，见 [WebUI 启动参数](/guides/web-service/#启动参数)和 [WebUI 安全边界](/guides/security/)。
 
 ## 更新 Docker 镜像
 

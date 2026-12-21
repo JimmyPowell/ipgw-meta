@@ -50,7 +50,7 @@ html[data-has-sidebar] .page > header { border-bottom: 1px solid var(--line); }
 .reading-side {
   position: sticky; top: calc(var(--ipgw-sticky-height) + 2rem); display: none;
   max-height: calc(100dvh - var(--ipgw-sticky-height) - 3rem);
-  overscroll-behavior: contain; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  overscroll-behavior: contain; overflow-y: auto;
   & a { display: block; padding: .53rem .8rem; color: var(--copy); overflow-wrap: anywhere; }
   & strong { display: block; font-size: .88rem; margin: 0 .8rem .58rem; font-weight: 600; }
   & section { margin-bottom: 1.5rem; }
@@ -112,3 +112,7 @@ html[data-motion-off], html[data-motion-off] *, html[data-motion-off] *::before,
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+#library section > a:first-child + strong { margin-top: 1.25rem; }
+#chapters a[hidden] { display: none; }
+#chapters a[data-group] { padding-inline-start: .9rem; }

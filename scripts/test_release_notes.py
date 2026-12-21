@@ -32,7 +32,7 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertFalse(before.strip())
         self.assertNotIn("__", result)
         self.assertIn(f"/blob/{tag}/", links)
-        changelog = (root / "site/src/content/docs/changelog.md").read_text(encoding="utf-8")
+        changelog = (root / "site/src/content/docs/changelog/ui.md").read_text(encoding="utf-8")
         current, previous = re.findall(r"^### (ui-v\S+)$", changelog, re.M)[:2]
         self.assertEqual(current, tag)
         self.assertIn(f"/compare/{previous}...{tag}", links)

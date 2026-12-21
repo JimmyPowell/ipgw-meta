@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Download } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, Copy, Download } from 'lucide-react';
 import { downloadVersions, repository } from '../../releases';
 import { platforms, products, installation, releaseBase } from './installation';
 import './installer.css';
@@ -35,36 +35,63 @@ export function QuickDownload() {
   </a>;
 }
 
-function Command({ value, title, hint }: { value: string; title: string; hint: string }) {
+// Keep the original text for copying. Let the browser wrap at token/path boundaries.
+function commandTokens(value: string) {
+  const parts = value.split(/(https:\/\/[^'\s)]+|\b(?:Invoke-RestMethod|Create|docker|pull|curl|bash)\b|\B--?[a-zA-Z][\w-]*|(?:ui-)?v?\d+\.\d+\.\d+(?:-beta)?)/g);
+  return parts.map((part, i) => {
+    if (!(i % 2)) return part;
+    if (part.startsWith('https://')) {
+      return <span className="cmd-url" key={i}>
+        {part.match(/https:\/\/[^/]+\/|[^/]+\/?/g)?.map((segment, j) =>
+          <span key={j}>{segment}</span>)}
+      </span>;
+    }
+    const token = part.startsWith('-') ? 'arg' : part.includes('.') ? 'version' : 'name';
+    return <span key={i} className={'cmd-' + token}>{part}</span>;
+  });
+}
+
+function Command({ value, title, ready }: { value: string; title: string; ready: boolean }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState('');
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
       setFeedback('已复制');
     } catch {
+      setExpanded(true);
       setFeedback('请手动复制');
     }
   }
   useEffect(() => {
     if (!feedback) return;
-    const timer = window.setTimeout(() => setFeedback(''), 2200);
+    const timer = window.setTimeout(() => setFeedback(''), 2000);
     return () => window.clearTimeout(timer);
   }, [feedback]);
   return <div className="command">
-    <div className="command-heading">
-      <h3 className="command-label">{title}</h3>
-      <p>{hint}</p>
-      <button type="button" onClick={copy} aria-live="polite" data-copied={feedback === '已复制'}>
-        {feedback === '已复制' ? <Check size={17}/> : <Copy size={17}/>}{feedback || '复制命令'}
+    <div className="command-actions">
+      <button type="button" disabled={!ready} className="command-copy" onClick={copy} data-copied={feedback === '已复制'}>
+        {feedback === '已复制' ? <Check size={16}/> : <Copy size={16}/>}
+        <span aria-live="polite">{feedback || title}</span>
+      </button>
+      <button type="button" disabled={!ready} aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        {expanded ? '收起命令' : '查看命令'}<ChevronDown size={15} aria-hidden="true"/>
       </button>
     </div>
-    <code>{value}</code>
+    <div className="command-reveal" id={id} aria-hidden={!expanded}>
+      <div><code><span>{commandTokens(value)}</span></code></div>
+    </div>
   </div>;
 }
 
 export default function Installer() {
   const [product, choose] = useState(products[0]);
-  const [platform, setPlatform] = useState(0);
+  // The static fallback can paint before the browser's platform is known.
+  // Do not accept a click that the first platform selection would undo.
+  const [selected, setPlatform] = useState<number>();
+  const ready = selected !== undefined;
+  const platform = selected ?? 0;
   useEffect(() => {
     const desktop = () => { choose(products[0]); setPlatform(desktopPlatform() ?? 0); };
     desktop();
@@ -72,14 +99,16 @@ export default function Installer() {
     return () => window.removeEventListener('ipgw:desktop-download', desktop);
   }, []);
   const { version, os, arch, script, command, formats, base, pkg, docker, windows, guide } = installation(product, platform);
+  const selection = product.binary + platform;
   const archives = formats.map(ext =>
     <a key={ext} className="primary" href={base + pkg + ext} aria-label={`下载 ${os} ${arch} .${ext}`}>
       <Download size={20}/><span>下载 <span className="target">{os} {arch} · </span>.{ext}</span>
     </a>);
   return <div className="installer">
     <div className="products" role="group" aria-label="安装目标">
+      <span className="product-indicator" aria-hidden="true" style={{ transform: `translateX(${products.indexOf(product) * 100}%)` }}/>
       {products.map(item =>
-        <button type="button" key={item.name} aria-pressed={item === product} onClick={() => {
+        <button type="button" disabled={!ready} key={item.name} aria-pressed={item === product} onClick={() => {
           choose(item);
           if (item.platforms.length && !item.platforms.includes(platform)) {
             setPlatform(item.platforms.find(i => platforms[i][0] === os) ?? item.platforms[0]);
@@ -88,27 +117,27 @@ export default function Installer() {
     </div>
     <div className="install-body">
       {docker ? <p className="platforms">支持 Linux x64 和 ARM64</p> :
-        <div className="platforms" role="group" aria-label="系统与架构">
-          {product.platforms.map(i => <button type="button" key={i} aria-pressed={i === platform}
+        <div key={product.binary} className="platforms" role="group" aria-label="系统与架构">
+          {product.platforms.map(i => <button type="button" disabled={!ready} key={i} aria-pressed={i === platform}
             onClick={() => setPlatform(i)}>{platforms[i][0]} <span>{platforms[i][1]}</span></button>)}
         </div>}
-      <div className="downloads">
+      <div key={selection + "-downloads"} className="downloads">
         {docker ? <a className="primary" href={guide}>Docker 部署指南<ArrowUpRight size={20}/></a> : archives}
       </div>
-      <p key={product.binary + platform} className="install-info">
+      <p key={selection} className="install-info">
         {product.note ?? desktopNotes[os]}
         {!docker && <a href={guide}>安装指南<ArrowUpRight size={15}/></a>}
       </p>
-      {docker
-        ? <Command key="docker" value={command}
-            title="Docker 拉取镜像" hint="仅拉取镜像，不启动容器"/>
-        : <Command key={command} value={command} title={(windows ? 'PowerShell' : 'Bash') + ' 在线安装'}
-            hint="下载并运行同版脚本，按本机架构安装"/>}
-      <div className="manual">
+      <Command key={selection + "-command"} value={command} ready={ready}
+        title={docker ? '复制拉取命令' : windows ? '复制 PowerShell 安装命令' : '复制 Bash 安装命令'}/>
+      <div key={selection + "-links"} className="manual">
+        {docker && <span className="docker-hint">仅拉取镜像，不启动容器</span>}
         <a className="install-version" href={docker ? 'https://hub.docker.com/r/unbalancedcat/ipgw-meta/tags' : repository + '/releases/tag/' + version}>
           {docker ? 'Docker Hub · ' + downloadVersions.docker : product.binary + ' · ' + version}<ArrowUpRight size={14}/>
         </a>
-        <a href="/changelog/">更新日志<ArrowUpRight size={14}/></a>
+        <a href={product.binary === 'ipgw-meta'
+          ? '/changelog/cli/#' + downloadVersions.cli.replaceAll('.', '')
+          : '/changelog/ui/#' + downloadVersions.ui.replaceAll('.', '')}>更新日志<ArrowUpRight size={14}/></a>
         {!docker && <>
           <a href={base + script}>{script}</a>
           <a href={base + 'SHA256SUMS'}>SHA256SUMS</a>

@@ -39,7 +39,16 @@ export default defineConfig({
         },
         {
           label: '使用指南',
-          items: ['guides/auth-methods', 'guides/network-and-reconnect', 'guides/devices-and-billing'],
+          items: ['guides/auth-methods', 'guides/network-and-reconnect', 'guides/devices-and-billing',
+            'guides/verify', 'guides/proxy', 'guides/security', 'guides/web-service', 'guides/upgrade-020'],
+        },
+        {
+          label: '命令行 CLI',
+          items: ['cli/overview', 'cli/start', 'cli/commands', 'cli/login', 'cli/profiles', 'cli/sessions', 'cli/account', 'cli/network', 'cli/keepalive', 'cli/update', 'cli/legacy'],
+        },
+        {
+          label: '开发者参考',
+          items: ['developer/overview', 'developer/sdk', 'developer/json', 'developer/http', 'developer/events', 'developer/errors'],
         },
         'faq',
         'changelog',

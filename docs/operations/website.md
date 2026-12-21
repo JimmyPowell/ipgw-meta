@@ -51,17 +51,36 @@ SVGO 4.1.0 及其依赖 css-select 6 仍声明使用 css-what 7。[官网依赖�
 
 首页多网卡区域只按规则列表实际高度占位。打开编辑器时，透明 iframe 扩展到顶栏下的可见区域，列表仍在原处，模糊限制在卡片内。验收需记录打开和取消前后的卡片高度、后续区块位置及网页滚动位置，并核对矮屏能滚至提交按钮。
 
+## 同步发行版手册
+
+[版本快照](../../site/src/contracts.json)只收录已发布版本的命令、选项、退出码、公开签名、结构字段、接口、事件和来源标识。安装与排障指南由官网编写，可单独修订。保持[页首原文](../../site/src/components/Sources.astro)和[提取脚本](../../site/scripts/contracts.mjs)的来源映射一致。保留历史升级说明和当时的标签。
+
+1. 获取目标发行标签，核对下载清单、演示版本和对应产品的首条日志。CLI 与 SDK 使用 CLI 标签，桌面端和 WebUI 使用 UI 标签，镜像版本去掉 UI 前缀。未发布的软件改动仅在仓库文档中维护。
+2. 在包含发布标签的检出目录运行 `npm --prefix site run contracts:update`，审阅差异。检查 CLI 参数、公开方法、JSON 成败示例、HTTP 请求和响应、SSE 事件名及作用域。自动检查不能替代对参数必填条件、授权范围和变更语义的核对。
+3. 运行 `npm --prefix site run contracts:verify`，再做类型检查和构建。CI 用实际标签重建快照。主线来源差异只提示待同步，快照与目标版本不一致会阻止发布。CLI 若有更新但手册尚未对齐，也须先同步再发布。
+4. 构建会检查三条日志、命令覆盖、接口目录、示例结构、站内页面和锚点，另行核对[迁移入口](../../site/scripts/reading-links.mjs)。部署前运行 `npm --prefix web run test:demo`。复查两种主题、窄屏首击、复制原文、搜索直达、旧版书签和四类下载目标。
+
+## 官网周版本
+
+[官网日志](../../site/src/content/docs/changelog/site.md)的最新三级标题是页脚和概览的唯一版本来源。按北京时间上线日期计算 ISO 周年后两位和两位周次，周一换周，同周从 a 递增，例如 `26w52a`。标题后空一行写 `YYYY-MM-DD`，再空一行列出变化。首次上线前按实际日期复核候选编号，不为早期记录补号。
+
+同批功能、修复、样式和实质性文档变更共用一条。仅刷新下载清单、重试、重新部署及开发预览不占编号。官网无需 Git 标签或 GitHub Release。产品日志分别维护 [UI](../../site/src/content/docs/changelog/ui.md) 和 [CLI](../../site/src/content/docs/changelog/cli.md)，旧版单页链接由[更新概览](../../site/src/components/ReleaseOverview.astro)保留跳转。
+
 ## 更新发布版本
 
 1. 首页从[下载清单](../../site/src/download-versions.json)读取 CLI、GUI / WebUI 和 Docker 三个版本。生产构建使用[同步脚本](../../site/scripts/sync-downloads.mjs)的 `--production` 模式。CLI 可独立升级，查询失败时保留已发布版本。UI 以演示代码的 `uiVersion` 为目标，须与更新日志首个 UI 标题一致，Docker 标签取掉 `ui-v` 前缀。首次上线或切换 UI 时，核对 GitHub 公开安装包、脚本、文件大小、上传状态、摘要与同版 `SHA256SUMS`，以及 Docker Hub 的 Linux amd64 和 arm64 镜像。UI 和 Docker 两条发布工作流必须在同一标签对应的提交上成功。任一条件未满足时整站暂缓更新，避免新演示、文章或搜索结果提前上线。首次部署也须验证 CLI。浏览器无需访问版本 API。
 2. [下载与安装](../../site/src/components/landing/Installer.tsx)中的在线命令将脚本和安装目标锁在显示的版本上，同时提供手动下载、校验和离线安装入口。Docker 命令只拉取镜像。首屏的下载入口按系统注明架构，不能可靠识别处理器时由用户在下载区选择。调整发布格式时同步核对各平台的文件名、架构和安装参数，运行 `node --test site/scripts/sync-downloads.test.mjs`。
-3. [演示版本](../../web/src/demo/releases.ts)单独记录实现过的 UI、内置核心和命令行版本。发布新版本时，核对命令和界面变化，同步[快速开始](../../site/src/content/docs/getting-started/)、[使用指南](../../site/src/content/docs/guides/)、[常见问题](../../site/src/content/docs/faq.md)及[更新日志](../../site/src/content/docs/changelog.md)。指南里的版本示例固定，浅色截图使用 `<名称>.png`，配套深色图使用 `<名称>-dark.png`。保留 [原图归档](../assets/screenshots/)。演示状态格式不兼容时递增 `storeKey`。
+3. [演示版本](../../web/src/demo/releases.ts)单独记录实现过的 UI、内置核心和命令行版本。发布新版本时，核对命令和界面变化，同步[快速开始](../../site/src/content/docs/getting-started/)、[使用指南](../../site/src/content/docs/guides/)、[常见问题](../../site/src/content/docs/faq.md)及[更新日志](../../site/src/content/docs/changelog.mdx)。指南里的版本示例固定，浅色截图使用 `<名称>.png`，配套深色图使用 `<名称>-dark.png`。保留 [原图归档](../assets/screenshots/)。演示状态格式不兼容时递增 `storeKey`。
 
 ## 交互演示边界
 
 首页封面、[在线体验](../../site/src/components/simulator/SimulatorShowcase.tsx)和[下载与安装](../../site/src/components/landing/Installer.tsx)各自至少占满顶栏下方一屏，内容超高时可继续自由滚动。顶部导航和首屏的「在线体验」及向下箭头都滚动到演示区。窗口在进入视口时随滚动展开。开启「减少动态效果」或浏览器不支持滚动时间线时直接显示最终布局。
 
 宽屏并排显示命令行、桌面和移动 WebUI。桌面居前，手机和终端底边分别提高约 4% 和 9%。中等宽度默认展示桌面，可在三个视图间切换。高度足够时，桌面按[默认窗口](../../desktop/main.go)的 1040 × 700 比例独占第一排，第二排手机高于终端，终端垂直居中。窄屏默认显示移动 WebUI，可切到桌面或命令行。切换视图保留状态，点击窗口保持原有大小和层级，选中状态由工具栏按钮标识。桌面标题栏四个原生窗口按钮在演示中禁用。快控面板、重置与全屏入口在演示工具栏右侧。搜索「托盘」也能找到快控面板。
+
+手机全屏体验按实际视口铺开移动 WebUI，隐藏模型、模拟安全区和手势条。适用于宽度不超过 639 CSS 像素的窗口，以及宽度不超过 1023、高度不超过 639 CSS 像素的粗指针设备。横竖屏切换和退出时复用同一个 iframe。支持 Fullscreen API 时可点「沉浸全屏」隐藏工具栏，右上角保留退出按钮。浏览器拒绝请求时继续使用无边框布局。
+
+手机全屏期间，官网在最外层视口启用 `viewport-fit=cover`，退出后恢复原视口。沉浸模式下，滚动内容和顶栏模糊背景延伸到屏幕顶边。标题、退出按钮和内容起始位置共用官网计算的顶部安全距离。竖屏取浏览器上报的当前值、最大值和一枚退出按钮的高度三者中的最大值，避免上报距离只到摄像头中线时遮住文字。安全区变化时自动更新。真机验收时请核对屏幕开孔与文字的位置，系统截图可能不显示物理遮挡。
 
 首页能完整容纳在线体验时，从上方或下方用鼠标或触控板滚入，演示区会自动对齐顶栏下沿。[滚轮处理](../../site/src/components/simulator/demoWheel.ts)让同一次手势的余量留在网页，反向滚动可中断对齐。到位后，下一次滚动由指针所在的桌面、命令行或移动 WebUI 处理。到达边界或终端没有历史输出时页面保持原位，移出窗口即可滚动官网。若窗口太矮，网页可直接滚过演示区，点击全屏后可在窗口内滚动。触屏直接划过时滚动网页，轻点后在窗口内滑动，点外部或「退出交互」释放。全屏直接操作。手机外框参考 [iPhone 16 Pro Max 机身比例](https://support.apple.com/zh-cn/121032)，440 CSS 像素宽的 WebUI 铺满屏幕。时钟、摄像头、信号与手势条均为装饰。模拟安全区和放大的底部导航仅由[官网演示样式](../../web/src/demo/preview.css)控制。
 

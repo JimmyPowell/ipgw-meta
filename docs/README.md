@@ -18,6 +18,8 @@
 
 ## 开发参考
 
+官网按发行版提供[命令行手册](https://ipgw-meta.unbalancedcat.cn/cli/overview/)、[Go SDK](https://ipgw-meta.unbalancedcat.cn/developer/sdk/)、[CLI JSON](https://ipgw-meta.unbalancedcat.cn/developer/json/)、[HTTP API](https://ipgw-meta.unbalancedcat.cn/developer/http/) 和 [SSE](https://ipgw-meta.unbalancedcat.cn/developer/events/)。仓库内的文档可包含尚未发布的主线变化。
+
 - [Go SDK 参考](reference/go-sdk.md)
 - [JSON CLI 参考](reference/json-cli.md) · [分发器帮助输出](reference/json-cli.md#分发器帮助)
 - [WebUI 与桌面端参考](reference/webui.md)

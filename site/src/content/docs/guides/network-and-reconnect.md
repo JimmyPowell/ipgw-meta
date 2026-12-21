@@ -57,12 +57,12 @@ CLI `v1.9.5` 支持用 CAS 密码或 IPGW Key 在前台保活，只接受 `env` 
 ipgw-meta keepalive run --profile server --method key
 ```
 
-CLI 只在离线时登录，检测到其他账号在线会退出。按 Ctrl+C 停止保活会保留当前连接。Linux 上可用 `ipgw-meta keepalive systemd --profile server --method key` 生成用户服务模板，命令不会自行安装或启动服务。详见[无人值守手册](https://github.com/UnbalancedCat/ipgw-meta/blob/v1.9.5/docs/runbooks/headless-auth.md)。
+CLI 只在离线时登录，检测到其他账号在线会退出。按 Ctrl+C 停止保活会保留当前连接。Linux 上可用 `ipgw-meta keepalive systemd --profile server --method key` 生成用户服务模板，命令不会自行安装或启动服务。详见[无人值守手册](/guides/security/#无人值守)。
 
 ## 查看和导出脱敏日志
 
 「日志」页在内存中保留最近 500 条。按 Debug、Info、Warn 或 Error 级别、来源和关键词筛选，可以定位哪条网卡规则在超时或暂停。
 
-需要保留更长的排障记录时，可手动开启磁盘记录。日志达到 5 MB 时轮转，最多保留 3 份轮转记录。问题复现后可以暂停记录，或点「导出」留存。反馈时提供版本、系统、错误码和脱敏日志即可。查看[日志安全规范](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/architecture/security.md#sec-log-001最小可观测性)。
+需要保留更长的排障记录时，可手动开启磁盘记录。日志达到 5 MB 时轮转，最多保留 3 份轮转记录。问题复现后可以暂停记录，或点「导出」留存。反馈时提供版本、系统、错误码和脱敏日志即可。查看[日志安全规范](/guides/security/)。
 
 ![日志页，可按级别筛选并暂停磁盘记录](/screenshots/logs.png)

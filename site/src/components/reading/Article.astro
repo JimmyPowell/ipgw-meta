@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Search, X, ZoomIn, ZoomOut } from "lucide-react";
 import "./article.css";
 
 const page = Astro.url.pathname.split("/").filter(Boolean).at(-1);
-const kind = page === "faq" || page === "changelog" ? page : "guide";
+const kind = page === "faq" ? "faq" : Astro.url.pathname.startsWith("/changelog/") ? "changelog" : "guide";
 ---
 
 <div class="not-content ipgw-reader" data-kind={kind} data-pagefind-ignore="all">

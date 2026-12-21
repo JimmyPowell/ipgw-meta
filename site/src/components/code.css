@@ -1,0 +1,55 @@
+/* Expressive Code in the reading view. */
+.page {
+  --code-head: 40px;
+  --cmd: light-dark(#844512,#f2bd83);
+  --arg: light-dark(#8b3852,#e8abbc);
+  --value: light-dark(#27624b,#a6cfb0);
+}
+@media (max-width: 43rem), (pointer: coarse) {
+  .page { --code-head: 44px; }
+}
+.page .expressive-code .frame {
+  --ec-brdRad: .875rem;
+  --ec-brdCol: var(--line);
+  --ec-codeBg: var(--surface);
+  position: relative;
+  & figcaption.header {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 0 .875rem; margin: 0; height: var(--code-head); min-height: 0;
+    color: var(--ink); background: light-dark(#eee,#202020); border: none;
+    border-bottom: 1px solid var(--line); border-radius: .85rem .85rem 0 0;
+    &::before, &::after { display: none; }
+    & .title {
+      font: 600 .875rem/1.4 var(--sl-font); letter-spacing: normal; white-space: nowrap;
+      display: block; padding: 0; margin: 0; color: inherit; background: none; border: none;
+    }
+  }
+  & .copy { position: absolute; inset: 0 .875rem auto auto; height: var(--code-head); padding: 0; margin: 0; align-items: center; display: flex; flex-direction: row; z-index: 2; }
+  & .copy button {
+    display: inline-flex; position: relative; align-items: center; justify-content: center; gap: 5px;
+    border: 1px solid var(--line); border-radius: 7px; padding: 0 9px;
+    align-self: center; width: auto; height: 28px; min-width: 68px; min-height: 0;
+    background: light-dark(#fff,#323232); color: var(--ink); opacity: 1;
+    font: 500 13px/1.25 var(--sl-font); cursor: pointer; white-space: nowrap;
+    &:hover, &:focus-visible { background: light-dark(#e3e3e3,#424242); }
+    &::before { content: ''; position: absolute; inset: 50% -1px auto; transform: translateY(-50%); height: var(--code-head); pointer-events: auto; background: none; border: 0; }
+    &[data-success] { color: var(--value); }
+  }
+  & .copy button::after {
+    content: ""; order: -1; position: static; margin: 0; line-height: 1; background: currentColor; width: 15px; height: 15px;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='8' y='8' width='13' height='13' rx='2'/%3E%3Cpath d='M15 5V4Q15 2 13 2H4Q2 2 2 4V13Q2 15 4 15H5'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  & .copy button[data-success]::after { mask:none; background:none; content:'✓'; height:auto; }
+  & pre[data-language] {
+    background: var(--surface); border-radius: 0 0 .875rem .875rem; margin: 0;
+    & code, & .ec-line, & .code {
+      white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; min-width: 0; max-width: 100%; text-wrap: wrap;
+    }
+    & .code { color: var(--ink); font-size: .875rem; line-height: 1.75; }
+    & span[style] { color: var(--ink); }
+    & span:is([style*="#C792EA"],[style*="#F78C6C"]) { color: var(--arg); }
+    & span:is([style*="#82AAFF"],[style*="#FFCB8B"],[style*="#ADDB67"]) { color: var(--cmd); }
+    & span:is([style*="#ECC48D"],[style*="#C5E478"]) { color: var(--value); }
+    & span[style*="#637777"] { color: var(--copy); }
+  }
+}

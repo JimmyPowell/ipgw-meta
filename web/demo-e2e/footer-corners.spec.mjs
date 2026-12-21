@@ -52,6 +52,12 @@ for (const [width, height, colorScheme] of [[1440, 900, "light"], [320, 640, "da
         await expect(signature).toHaveCSS("animation-name", "none");
       }
       await expect(link("MIT License")).toHaveAttribute("href", /\/blob\/main\/LICENSE$/);
+      const meta = site.locator(".site-meta a");
+      await expect(meta).toHaveText([/^官网 \d{2}w\d{2}[a-z]$/, "MIT License"]);
+      const [version, license] = await meta.evaluateAll(links =>
+        links.map(el => el.getBoundingClientRect().toJSON()));
+      expect(version.left).toBeCloseTo(license.left);
+      expect(version.bottom).toBeLessThan(license.top);
       await expect(link("BHKBlog")).toHaveAttribute("href", "https://blog.unbalancedcat.cn/");
       await expect(link("PureEditor")).toHaveAttribute("href", "https://pureeditor.unbalancedcat.cn/welcome");
       const related = site.getByRole("navigation", { name: "相关站点" });
@@ -90,6 +96,38 @@ for (const [width, height, colorScheme] of [[1440, 900, "light"], [320, 640, "da
         await expect(demo).toBeFocused();
         expect(new URL(page.url()).pathname).toBe(path);
       }
+    }
+  });
+
+  test("reconnect rules shrink independently inside a stable preview at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const card = page.locator(".network-art");
+    await card.scrollIntoViewIfNeeded();
+    const network = card.locator("iframe").contentFrame();
+    const switches = network.getByRole("switch");
+    await expect(switches).toHaveCount(2);
+    await expect(card).toHaveAttribute("style", /height:/);
+    const frameHeight = () => card.evaluate(el => el.offsetHeight);
+    const contentHeight = () => network.locator(".demo-reconnect").evaluate(el => el.offsetHeight);
+    const ruleHeights = () => network.locator('[id^="keepalive-rule-"]').evaluateAll(items =>
+      items.map(el => el.getBoundingClientRect().height));
+    const initial = await frameHeight();
+    const full = await ruleHeights();
+    const previous = [...full];
+    for (const [index, enabled] of [[0, false], [1, false], [0, true], [1, true]]) {
+      const toggle = switches.nth(index);
+      const time = network.locator("#keepalive-rule-" + (index + 1)).getByText(/^上次检查/);
+      await toggle.click();
+      await expect(toggle).toBeChecked({ checked: enabled });
+      await expect(time).toBeVisible({ visible: enabled });
+      const heights = await ruleHeights();
+      if (enabled) expect(heights[index]).toBe(full[index]);
+      else expect(heights[index]).toBeLessThan(full[index]);
+      expect(heights[1 - index]).toBe(previous[1 - index]);
+      previous[index] = heights[index];
+      expect(await contentHeight()).toBe(initial);
+      expect(await frameHeight()).toBe(initial);
     }
   });
 

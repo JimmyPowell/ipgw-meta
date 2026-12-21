@@ -182,8 +182,37 @@ export function enhanceArticle(widget: HTMLElement, body: HTMLElement, title: HT
     wrapper.append(table);
   }
   for (const button of body.querySelectorAll<HTMLButtonElement>(".expressive-code .copy button")) {
+    const frame = button.closest("figure")!;
+    const language = frame.querySelector("pre")?.dataset.language ?? "";
+    const heading = frame.querySelector("figcaption.header");
+    const label = frame.querySelector(".title") ?? heading?.appendChild(document.createElement("span"));
+    label?.classList.add("title");
+    if (label && !label.textContent) label.textContent = ({
+      powershell: "PowerShell", bash: "Bash", json: "JSON", go: "Go", text: "文本", yaml: "YAML",
+    } as Record<string,string>)[language] ?? (language || "代码");
     button.title = "复制代码";
-    button.dataset.copied = "已复制";
+    button.setAttribute("aria-label", "复制代码");
+    const feedback = document.createElement("span");
+    feedback.setAttribute("aria-live", "polite");
+    feedback.textContent = "复制";
+    button.replaceChildren(feedback);
+    let timer = 0;
+    button.addEventListener("click", async event => {
+      // Expressive Code stores original newlines as DEL. Copy the source, never find marks.
+      event.stopImmediatePropagation();
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText((button.dataset.code ?? "").replaceAll("\x7f", "\n"));
+        feedback.textContent = "已复制";
+        button.dataset.success = "true";
+      } catch {
+        feedback.textContent = "请手动复制";
+      }
+      timer = window.setTimeout(() => {
+        feedback.textContent = "复制";
+        delete button.dataset.success;
+      }, 2000);
+    }, {capture:true});
   }
   if (widget.dataset.kind === "faq") enableQuestions(body);
   enableScreenshots(widget, body);

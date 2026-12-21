@@ -63,4 +63,4 @@ Key 和密码一样需要安全托管。无头服务器可用 `env` 或 `0600` �
 
 默认只使用一次。若主动选择登录验证成功后保存为配置，桌面端会使用系统钥匙串，独立 WebUI 会使用服务端受限文件。只有本次完成登录且最终在线账号匹配时才会保存，同名配置不会被覆盖。
 
-各方式在校园网环境的验证情况见[认证能力矩阵](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/compatibility/auth-capabilities.md)。
+各方式在校园网环境的验证情况见[认证能力矩阵](/guides/security/#认证能力)。

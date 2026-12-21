@@ -1,3 +1,7 @@
 # Reviewed historical false positive. The keepalive parser test uses only
 # a method name, a 15 second interval and an RFC 5737 example address.
 51baeb7aabc688ceab20e108b06e20cd996735e3:internal/cli/keepalive_test.go:generic-api-key:80
+
+# Reviewed generated documentation blob ID, verified by contracts:verify.
+# Reproduce with git rev-parse v1.9.5:docs/compatibility/auth-capabilities.md
+ebc39c37667d9f6013710db1d51e47077a3d853a:site/src/contracts.json:generic-api-key:17

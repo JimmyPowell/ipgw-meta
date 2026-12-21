@@ -1,0 +1,42 @@
+---
+title: 命令速查
+description: 查看当前发布版的命令树、全局参数和退出码。
+---
+
+import { Code } from '@astrojs/starlight/components';
+import spec from '../../../contracts.json';
+
+## 选择一个任务
+
+| 任务 | 入口 |
+| --- | --- |
+| 查询当前网关 | [status](/cli/start/) |
+| 建立和结束会话 | [login、logout](/cli/login/) |
+| 管理账号配置 | [profile](/cli/profiles/) |
+| 核对在线设备 | [session](/cli/sessions/) |
+| 查看使用记录 | [account](/cli/account/) |
+| 定位网络故障 | [network、doctor](/cli/network/) |
+| 维持连接 | [keepalive](/cli/keepalive/) |
+| 更新三个入口 | [update](/cli/update/) |
+| 查看版本和横幅 | [help、logo](/cli/overview/) |
+| 修改默认入口 | [ipgw mode](/cli/legacy/) |
+
+## 发布版语法
+
+下列语法来自发行版手册。方括号表示可选项，竖线分隔可选值，大写单词需要替换。运行时将子命令依次接在 `ipgw-meta` 后。单条命令可复制各任务页的示例。
+
+<Code code={spec.tree.join('\n')} lang="text" title="ipgw-meta" />
+
+## 全局参数
+
+<table>
+<thead><tr><th>选项</th><th>用途</th></tr></thead>
+<tbody>{spec.globals.map((flag,i)=><tr><td><code>{flag.replaceAll('`','')}</code></td><td>{['标准输出只写一个 JSON 对象','使用终端格式','按名称选择配置','覆盖本次出口 IPv4','指定配置路径及相关数据目录','读取版本','查看当前命令帮助'][i]}</td></tr>)}</tbody>
+</table>
+
+## 退出码
+
+<table>
+<thead><tr><th>数值</th><th>含义</th></tr></thead>
+<tbody>{Object.entries(spec.exits).map(([id,value])=><tr><td>{id}</td><td>{value.replaceAll('`','')}</td></tr>)}</tbody>
+</table>

@@ -10,20 +10,25 @@
 
 .ipgw-landing .installer {
   text-align: center;
+  & button:disabled { cursor: progress; opacity: .6; }
   & button {
     display: inline-flex; justify-content: center; align-items: center; gap: .35rem;
     font: inherit; padding: 0; color: var(--copy); background: transparent; border: 0;
   }
   & button:hover { color: var(--ink); }
   & .products {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     max-width: 53rem; margin-inline: auto; border-bottom: 1px solid var(--line);
+  }
+  & .product-indicator {
+    position: absolute; bottom: -1px; left: 0; width: 25%; height: 2px;
+    background: var(--ink); pointer-events: none;
   }
   & .products button {
     gap: .65rem; font-size: clamp(1rem, 1.45vw, 1.25rem);
     padding: .85rem 0 1rem; margin-bottom: -1px; border-bottom: 2px solid transparent; border-radius: 0;
   }
-  & .products button[aria-pressed="true"] { color: var(--ink); border-color: currentColor; }
+  & .products button[aria-pressed="true"] { color: var(--ink); }
   & .install-body { margin-top: clamp(1.25rem, 3.7svh, 3rem); }
   & :is(.platforms,.downloads,.manual) {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
@@ -50,22 +55,48 @@
   & .install-info a { color: var(--accent); }
   & :is(.install-info,.manual) a:hover { color: var(--accent); text-decoration: underline; }
   & .command {
-    max-width: 61rem; margin: clamp(1.45rem, 4svh, 3.2rem) auto 0; padding: 1rem 1.45rem 1.2rem;
-    text-align: left; background: var(--surface); border-radius: 1rem;
+    max-width: 61rem; margin: clamp(1.45rem, 4svh, 3.2rem) auto 0;
+    --install-mint: light-dark(#006d59, #79dfc1);
+    --install-amber: light-dark(#8a5011, #f2c385);
   }
-  & .command-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
-  & .command-label { font-size: 1.1rem; font-weight: 600; letter-spacing: normal; }
-  & .command-heading p { font-size: .93rem; }
-  & .command button {
-    margin-left: auto; min-width: 8rem; min-height: 2.75rem; color: var(--ink);
-    font-size: .96rem; background: var(--soft); border-radius: 99px;
+  & .command-actions {
+    display: inline-flex; align-items: center; max-width: 100%;
+    background: light-dark(#f4f4f5, #1b1b1d); border: 1px solid var(--line);
+    border-radius: 99px; padding: 3px; vertical-align: top;
+    & button {
+      height: 44px; padding: 0 .95rem; gap: .45rem; border-radius: 99px;
+      font-size: .9rem; font-weight: 500; white-space: nowrap;
+      &:hover, &:focus-visible { background: var(--soft); }
+    }
+    & .command-copy {
+      color: var(--ink); min-width: 13.75rem;
+      &[data-copied="true"] { color: var(--install-mint); }
+    }
+    & button + button { position: relative; }
+    & button + button::before {
+      content: ''; position: absolute; left: 0; height: 1rem;
+      border-left: 1px solid color-mix(in srgb, var(--ink) 21%, transparent);
+    }
+    & [aria-expanded="true"] svg { transform: rotate(180deg); }
   }
-  & .command button:hover, & .command button[data-copied="true"] { color: var(--accent); }
-  /* Reserve three lines for the longest Bash command so the actions stay in place. */
+  & .command-reveal {
+    display: grid; grid-template-rows: 1fr; opacity: 1;
+    & > div { min-height: 0; overflow: hidden; }
+    &[aria-hidden="true"] {
+      grid-template-rows: 0fr; opacity: 0; visibility: hidden; pointer-events: none;
+    }
+  }
   & .command code {
-    display: grid; align-content: center; min-height: 3lh;
-    font-size: clamp(.95rem, 1.2vw, 1.05rem); line-height: 1.6; overflow-wrap: anywhere; user-select: all;
+    display: block; width: fit-content; max-width: 100%; margin: .75rem auto 0; padding: .75rem .875rem;
+    text-align: left; font-size: .9rem; line-height: 1.6; overflow-wrap: anywhere;
+    user-select: all; white-space: pre-wrap; background: var(--surface); border-radius: .75rem;
   }
+  & :is(.cmd-name, .cmd-arg, .cmd-version, .cmd-url > span) { display: inline-block; max-width: 100%; }
+  & .cmd-name { color: var(--install-mint); }
+  & .cmd-arg { color: var(--install-amber); }
+  & .cmd-url { color: light-dark(#53535b, #b8b8c0); }
+  & .cmd-url > span:last-child, & .cmd-version { color: var(--ink); }
+  & .docker-hint { color: var(--copy); font-size: .85rem; }
   & .manual {
     gap: 0 clamp(1rem, 2vw, 1.75rem); margin-top: .65rem; color: var(--copy); font-size: .93rem;
   }
@@ -90,7 +121,6 @@
     & .downloads { margin-top: 1rem; }
     & .install-info { min-height: 2lh; max-width: 36em; margin-inline: auto; }
     & .command { margin-top: 1.4rem; }
-    & .command code { min-height: 4lh; }
   }
 }
 
@@ -107,24 +137,43 @@
     & .downloads .primary { min-height: 3.2rem; font-size: 1rem; padding: .7rem 1.1rem; gap: .45rem; }
     & .downloads .primary:not(:only-child) .target { display: none; }
     & .install-info { font-size: .92rem; margin-top: .75rem; }
-    & .command { padding: .75rem .95rem 1rem; margin-top: 1.25rem; }
-    & .command-heading {
-      display: grid; grid-template-columns: 1fr auto; gap: .25rem; margin-bottom: .7rem;
-    }
-    & .command-label { font-size: 1rem; }
-    & .command-heading p { grid-column: 1 / -1; font-size: .85rem; }
-    & .command button { grid-column: 2; grid-row: 1; min-width: 6.5rem; font-size: .85rem; }
-    /* The CLI Bash command wraps to seven lines with wider monospace fonts. */
-    & .command code { font-size: .87rem; line-height: 1.4; min-height: 7lh; }
+    & .command { margin-top: 1.25rem; }
+    & .command code { font-size: .82rem; line-height: 1.5; }
+    & .command-actions button { font-size: .84rem; padding: 0 .65rem; gap: .32rem; }
+    & .command-actions .command-copy { min-width: 12.25rem; }
     & .manual { font-size: .85rem; gap: 0 .9rem; align-content: center; min-height: 5.5rem; }
   }
 }
 
 @media (max-width: 24rem) {
   .ipgw-landing .installer {
+    & .command-actions button { padding: 0 .48rem; gap: .24rem; font-size: .8rem; }
+    & .command-actions .command-copy { min-width: 11.55rem; }
     & .platforms button span { font-size: .79rem; }
     & .downloads .primary { font-size: .9rem; padding-inline: .8rem; }
-    & .command-label { font-size: .87rem; }
-    & .command-heading p { font-size: .8rem; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes install-switch {
+    from { opacity: .25; transform: translateY(7px); }
+    to { opacity: 1; transform: none; }
+  }
+  .ipgw-landing .installer {
+    --install-ease: cubic-bezier(.22, 1, .36, 1);
+    & .product-indicator { transition: transform .32s var(--install-ease); }
+    & :is(.products, .platforms, .command-actions) button {
+      transition: color .18s, background-color .2s, box-shadow .2s;
+    }
+    & :is(.platforms, .downloads, .install-info, .command-actions, .manual) {
+      animation: install-switch .28s var(--install-ease);
+    }
+    & .command-actions [aria-expanded] svg { transition: transform .28s var(--install-ease); }
+    & .command-reveal {
+      transition: grid-template-rows .32s var(--install-ease), opacity .22s ease-out, visibility 0s;
+    }
+    & .command-reveal[aria-hidden="true"] {
+      transition: grid-template-rows .24s ease-in-out, opacity .16s ease-in, visibility 0s .24s;
+    }
   }
 }

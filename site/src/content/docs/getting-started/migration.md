@@ -54,7 +54,7 @@ description: 用 CLI 跨机导入导出 IPGW-Meta 账号配置，或从 neucn/ip
 | `prompt` | 保存登录时再询问的设置，适合在交互终端每次手动输入。 |
 
 :::note
-NAS、容器和未解锁的系统会话可能无法访问凭据库，此时可选择 `file` 或 `env`。非交互迁移需要 `--yes`，并为每个待处理的 Profile 提供一个明确的 `env` 或绝对 `file` 映射。查看 [CLI 迁移参数](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/reference/cli.md#迁移旧配置)。
+NAS、容器和未解锁的系统会话可能无法访问凭据库，此时可选择 `file` 或 `env`。非交互迁移需要 `--yes`，并为每个待处理的 Profile 提供一个明确的 `env` 或绝对 `file` 映射。查看 [CLI 迁移参数](/cli/profiles/#迁移旧配置)。
 :::
 
 ## 检查冲突与备份
@@ -62,5 +62,5 @@ NAS、容器和未解锁的系统会话可能无法访问凭据库，此时可�
 迁移遇到同名配置冲突时，先根据预览核对现有配置，再处理冲突并重跑。成功后，终端会报告受限备份的位置，通常在新配置目录的 `migration-backups/` 下。
 
 :::caution
-旧配置及其完整备份可能仍含可还原的密码。请保存在只有自己可访问的位置，确认新版可用且无需回退后再清理。新版 `config.yaml` 记录的是凭据引用。查看[配置迁移手册](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/operations/config-migration.md)。
+旧配置及其完整备份可能仍含可还原的密码。请保存在只有自己可访问的位置，确认新版可用且无需回退后再清理。新版 `config.yaml` 记录的是凭据引用。查看[配置迁移手册](/cli/profiles/#跨机导入导出)。
 :::

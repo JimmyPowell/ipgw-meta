@@ -19,7 +19,7 @@ description: 在 Windows、Linux 或 macOS 安装 IPGW-Meta，完成首次登录
 | macOS Apple Silicon | 解压 ZIP，打开 `IPGW-Meta.app`。 |
 | Linux x64 | Debian / Ubuntu 优先用系统包管理器安装 `.deb`。使用 `.tar.gz` 时，解压后运行 `ipgw-gui`。 |
 
-Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。遇到校验不符或系统安全警告时先停止运行，保留系统防护，核对[安装包来源、文件名和校验值](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/operations/ui-install.md#选包与校验)。
+Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。遇到校验不符或系统安全警告时先停止运行，保留系统防护，核对[安装包来源、文件名和校验值](/guides/verify/#gui-与-webui)。
 
 ### 使用安装脚本
 

@@ -65,7 +65,7 @@ test("article find counts only reading text, spans code tokens, and keeps copyin
   await expect(page.locator(body)).toHaveText(original);
 });
 
-test("FAQ retains deep links, independent answers, same-anchor navigation and mobile code scrolling", async ({ page }) => {
+test("FAQ retains deep links, independent answers, same-anchor navigation and mobile code wrapping", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const offline = "无法访问-github-时如何离线安装";
   const shared = "宿舍路由器或多设备环境下如何避免误踢或断网";
@@ -90,7 +90,7 @@ test("FAQ retains deep links, independent answers, same-anchor navigation and mo
   await expect(install).toHaveAttribute("aria-expanded", "true");
   const active = page.locator("pre mark[data-current]").first();
   await expect(active).toBeInViewport();
-  expect(await active.evaluate(el => el.closest("pre").scrollLeft)).toBeGreaterThan(0);
+  expect(await active.evaluate(el => el.closest("pre").scrollLeft)).toBe(0);
   expect(await active.evaluate(el => {
     const copy = el.closest("figure").querySelector(".copy button");
     return copy.getBoundingClientRect().bottom <= el.getBoundingClientRect().top;
@@ -211,19 +211,104 @@ for (const [path, names] of [
   });
 }
 
-test("both changelog timelines preserve their section links and release history", async ({ page }) => {
+test("three changelog timelines preserve their section links and release history", async ({ page }) => {
   await page.goto("/changelog/");
   const content = page.locator(body);
-  await expect(content.locator("h2")).toHaveText(["桌面客户端与 WebUI", "命令行 CLI 与 Go SDK"]);
+  await expect(page.locator("#library [aria-current]")).toHaveText("更新概览");
+  await expect(content.locator(".updates a")).toHaveCount(3);
+  await content.locator(".updates a").first().click();
+  await expect(page).toHaveURL(/changelog\/ui\/#ui-v022-beta/);
   await expect(content.locator("h3").first()).toHaveText("ui-v0.2.2-beta");
   await expect(content.locator("#ui-v022-beta")).toHaveText("ui-v0.2.2-beta");
   await expect(content.locator('a[href$="/releases/tag/ui-v0.2.2-beta"]')).toHaveCount(1);
   await expect(content.locator('a[href$="/releases/tag/ui-v0.2.1-beta"]')).toHaveCount(1);
   await expect(content.locator("#ui-v021-beta")).toHaveText("ui-v0.2.1-beta");
   await expect(content.locator("#ui-v020-beta")).toHaveText("ui-v0.2.0-beta");
+  await page.goto("/changelog/#v195");
+  await expect(page).toHaveURL(/changelog\/cli\/#v195/);
   await expect(content.locator("#v195")).toHaveText("v1.9.5");
-  await content.getByRole("link", { name: "命令行和 Go SDK" }).click();
-  await expect(content.locator("#命令行-cli-与-go-sdk")).toBeInViewport();
+  await expect(content.locator("#v195")).toBeInViewport();
   await expect(content.locator("#v100")).toBeVisible();
+  await page.locator("#library").getByText("官方网站").click();
+  await expect(content.locator("h3").first()).toHaveText(/^\d{2}w\d{2}[a-z]+$/);
+  await expect(content.locator("#早期更新")).toBeVisible();
+  await page.goto("/changelog/#ui-v022-beta");
+  await expect(page).toHaveURL(/changelog\/ui\/#ui-v022-beta/);
   await noOverflow(page);
+});
+
+test("wrapped commands keep one heading row and expose copy failures", async ({page}) => {
+  await page.setViewportSize({width:320,height:700});
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {value:{
+    writeText: async () => {throw new Error("denied");}
+  }}));
+  for (const [url, panel, heading] of [
+    ["/#install", ".command", ".command-copy"], ["/getting-started/cli/", ".expressive-code", "figcaption"]
+  ]) {
+    await page.goto(url);
+    const block = page.locator(panel).first();
+    await expect(block.locator(heading)).toHaveCSS("height","44px");
+    await block.locator("button").first().click();
+    await expect(block).toContainText("请手动复制");
+    if (panel === ".command") await expect(block.locator("code")).toBeVisible();
+    await noOverflow(page);
+  }
+});
+
+test("desktop scrollbars follow the theme and the library keeps its width on hover and focus", async ({page}) => {
+  await page.setViewportSize({width:1440,height:800});
+  await page.mouse.move(700,350);
+  await page.goto("/getting-started/cli/");
+  const nav = page.locator("#library");
+  const thumb = target => target.evaluate(el => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
+  const root = page.locator("html");
+  const clear = "rgba(0, 0, 0, 0)";
+  await page.emulateMedia({colorScheme:"dark"});
+  const dark = await thumb(root);
+  expect(dark).not.toBe(clear);
+  expect(await thumb(nav)).toBe(clear);
+  const width = await nav.evaluate(el => el.clientWidth);
+  await nav.hover();
+  await expect.poll(() => thumb(nav)).not.toBe(clear);
+  expect(await nav.evaluate(el => el.clientWidth)).toBe(width);
+  await page.mouse.move(700,350);
+  await expect.poll(() => thumb(nav)).toBe(clear);
+  await nav.locator("a").first().focus();
+  await expect.poll(() => thumb(nav)).not.toBe(clear);
+  await page.emulateMedia({colorScheme:"light"});
+  await expect.poll(() => thumb(root)).not.toBe(dark);
+  expect(await thumb(nav)).not.toBe(clear);
+});
+
+test("FAQ categories follow the current set of questions", async ({page}) => {
+  await page.setViewportSize({width:1440,height:850});
+  await page.goto("/faq/");
+  const categories = page.locator("#library [data-category]");
+  await expect(categories).toHaveCount(5);
+  await categories.nth(1).click();
+  await expect(categories.nth(1)).toHaveAttribute("aria-current","location");
+  const links=page.locator("#chapters a:visible");
+  await expect(links.first()).toHaveAttribute("data-group","网络与登录");
+  await expect(page.locator("#library")).toContainText("返回文档");
+});
+
+test("manual pages reveal the active sidebar link and wrap example code", async ({ page }) => {
+  await page.setViewportSize({width:1366,height:700});
+  await page.goto("/developer/http/");
+  const current = page.locator("#library [aria-current=page]");
+  await expect(current).toHaveText("WebUI HTTP API");
+  await expect(current).toBeInViewport();
+  await expect(page.locator("h1")).toBeInViewport();
+  await page.setViewportSize({width:320,height:740});
+  for (const [path,language,label] of [
+    ["/developer/json/","json","JSON"], ["/developer/sdk/","go","Go"], ["/cli/start/","text","文本"]
+  ]) {
+    await page.goto(path);
+    const block = page.locator('figure:has(pre[data-language="'+language+'"])').first();
+    await expect(block.locator(".title")).toHaveText(label);
+    await expect(block.locator("figcaption")).toHaveCSS("height","44px");
+    await expect(block.getByRole("button",{name:"复制代码"})).toBeVisible();
+    expect(await block.locator("pre").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await noOverflow(page);
+  }
 });

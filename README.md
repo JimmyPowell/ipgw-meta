@@ -117,6 +117,8 @@ Compose 示例显式传入 `--keepalive`，独立运行 `ipgw-web` 默认不启�
 
 ## CLI 常用命令
 
+[命令行手册](https://ipgw-meta.unbalancedcat.cn/cli/overview/) · [命令速查](https://ipgw-meta.unbalancedcat.cn/cli/commands/) · [开发者参考](https://ipgw-meta.unbalancedcat.cn/developer/overview/)
+
 全新安装的 `ipgw` 默认调用 `ipgw-meta`，`ipgw-legacy` 用于兼容旧命令。运行 `ipgw mode` 查看当前模式和来源，`ipgw mode --help` 查看优先级。用 `ipgw mode set meta` 或 `ipgw mode set legacy` 保存默认入口。
 
 将 `YOUR_USERNAME` 换为自己的学号或工号。下例按需执行，扫码登录前先添加账号配置。

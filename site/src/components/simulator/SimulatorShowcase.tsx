@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BatteryFull, Maximize, Minimize, Monitor, Mouse, RotateCcw, Signal, Smartphone, Terminal, Wifi, X } from "lucide-react";
+import { BatteryFull, Maximize, Minimize, Monitor, Mouse, RotateCcw, Scan, Signal, Smartphone, Terminal, Wifi, X } from "lucide-react";
 import { routePreviewScroll } from "./scrollFocus";
 import { bindDemoWheel } from "./demoWheel";
 import { requestedTab } from "./demoScene";
@@ -10,6 +10,7 @@ import { storeKey } from "../../releases";
 
 const url = "/app-demo/demo.html";
 const wideLayout = "(min-width: 1024px)";
+const handset = "(max-width: 639px), (pointer: coarse) and (max-width: 1023px) and (max-height: 639px)";
 const scenes = [
   { label: "桌面", short: "桌面", tab: "desktop", icon: Monitor },
   { label: "命令行", short: "终端", tab: "cli", icon: Terminal },
@@ -31,6 +32,68 @@ function featureFrames() {
 function sendTheme(frame: HTMLIFrameElement | null) {
   const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   frame?.contentWindow?.postMessage({ type: "ipgw-demo:theme", theme }, location.origin);
+}
+
+function usePhoneFullscreen(mobile: boolean) {
+  const stage = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [immersive, setImmersive] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const flat = mobile && compact;
+
+  // The top-level viewport controls display-cutout reporting, not the WebUI iframe.
+  useLayoutEffect(() => {
+    if (!flat) return;
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!viewport) return;
+    const original = viewport.content;
+    viewport.content = /viewport-fit\s*=/i.test(original)
+      ? original.replace(/viewport-fit\s*=\s*[^,;\s]+/i, "viewport-fit=cover")
+      : original + ", viewport-fit=cover";
+    return () => { viewport.content = original; };
+  }, [flat]);
+
+  useEffect(() => {
+    const screen = matchMedia(handset);
+    const sync = () => {
+      setCompact(screen.matches);
+      setAvailable(document.fullscreenEnabled && !!stage.current?.requestFullscreen && !!document.exitFullscreen);
+      setImmersive(document.fullscreenElement === stage.current);
+    };
+    sync();
+    screen.addEventListener("change", sync);
+    document.addEventListener("fullscreenchange", sync);
+    return () => {
+      screen.removeEventListener("change", sync);
+      document.removeEventListener("fullscreenchange", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (flat) return;
+    setFailed(false);
+    if (immersive && document.fullscreenElement === stage.current) {
+      void document.exitFullscreen().catch(() => setFailed(true));
+    }
+  }, [flat, immersive]);
+
+  useEffect(() => {
+    if (!failed) return;
+    const timer = window.setTimeout(() => setFailed(false), 3200);
+    return () => window.clearTimeout(timer);
+  }, [failed]);
+
+  async function toggle() {
+    setFailed(false);
+    try {
+      if (document.fullscreenElement === stage.current) await document.exitFullscreen();
+      else await stage.current?.requestFullscreen();
+    } catch {
+      setFailed(true);
+    }
+  }
+  return { stage, flat, available, immersive, failed, toggle };
 }
 
 export function SimulatorShowcase({ documentTab, dismiss }: {
@@ -55,6 +118,41 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
   const [online, setOnline] = useState(false);
   const [homeExpanded, setExpanded] = useState(false);
   const expanded = dismiss ? !!documentTab : homeExpanded;
+  const fullscreen = usePhoneFullscreen(expanded && active === "mobile");
+  const { flat, immersive, stage } = fullscreen;
+
+  // Keep the same document and navigation state when the case disappears.
+  const syncPhone = useCallback(() => {
+    const root = phone.current?.contentDocument?.documentElement;
+    if (!root || !stage.current) return;
+    root.classList.toggle("phone-preview", !flat);
+    root.classList.toggle("phone-flat", flat);
+    root.classList.toggle("phone-immersive", flat && immersive);
+    // The frame draws under the cutout. Only its controls need the host's inset.
+    if (flat && immersive) root.style.setProperty("--phone-top", getComputedStyle(stage.current).paddingTop);
+    else root.style.removeProperty("--phone-top");
+  }, [flat, immersive, stage]);
+  useLayoutEffect(() => {
+    syncPhone();
+    if (!flat || !immersive || !stage.current) return;
+    // Safe-area changes also resize the host's content box without a rotation.
+    const observer = new ResizeObserver(syncPhone);
+    observer.observe(stage.current);
+    // The exit button overlays the app, which can use a different theme.
+    const host = stage.current;
+    const root = phone.current?.contentDocument?.documentElement;
+    const syncScheme = () => {
+      if (root) host.style.setProperty("--phone-scheme", getComputedStyle(root).colorScheme);
+    };
+    const themeObserver = new MutationObserver(syncScheme);
+    if (root) themeObserver.observe(root, { attributes: true, attributeFilter: ["class"] });
+    syncScheme();
+    return () => {
+      observer.disconnect();
+      themeObserver.disconnect();
+      host.style.removeProperty("--phone-scheme");
+    };
+  }, [flat, immersive, syncPhone, stage]);
   const paused = !!dismiss && !expanded;
   const [pendingScene, setPendingScene] = useState<string>();
   // Mount the frames after hydration so that the first ready message is observed.
@@ -179,6 +277,10 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
   useEffect(() => {
     const escape = () => {
       if (paused) return;
+      if (document.fullscreenElement === fullscreen.stage.current) {
+        void fullscreen.toggle();
+        return;
+      }
       engage(undefined);
       if (trayOpen) { setTrayOpen(false); trayButton.current?.focus({ preventScroll: true }); }
       else if (dismiss) dismiss();
@@ -338,8 +440,9 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
   }
 
   const trayStatus = online ? "在线" : "离线";
-  return <div className="simulator" data-expanded={expanded} data-active={active}>
-    {expanded && <button type="button" className="close-demo" aria-label="关闭全屏体验"
+  return <div ref={stage} className="simulator" data-expanded={expanded} data-active={active}
+    data-flat={flat || undefined} data-immersive={immersive || undefined}>
+    {expanded && !flat && <button type="button" className="close-demo" aria-label="关闭全屏体验"
       title="退出全屏 (Esc)" onClick={toggleFullscreen}><X size={21}/></button>}
     <div className="demo-bar">
       <div role="group" aria-label="演示视图" className="scenes">
@@ -357,16 +460,21 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
               if (!trayOpen) engage(undefined);
               setTrayOpen(value => !value);
             }}>
-            <span data-online={online}></span>快控面板
+            <span data-online={online}></span>{flat ? "快控" : "快控面板"}
           </button>
           {trayOpen && <div className="tray-popover">
             <iframe ref={tray} src={url + "?view=tray"} title="快控面板" onLoad={() => sendTheme(tray.current)} />
           </div>}
         </div>
         <button type="button" title="重置演示" aria-label="重置演示" onClick={reset}><RotateCcw size={16}/></button>
+        {flat && (fullscreen.available || immersive) && <button type="button" className="immersive-toggle"
+          title={immersive ? "退出沉浸全屏" : "沉浸全屏"} aria-label={immersive ? "退出沉浸全屏" : "沉浸全屏"}
+          onClick={fullscreen.toggle}>
+          {immersive ? <Minimize size={19}/> : <><Scan size={17}/>沉浸全屏</>}
+        </button>}
         <button type="button" ref={expandButton} title={expanded ? "退出全屏" : "全屏体验"} aria-label={expanded ? "退出全屏" : "全屏体验"}
           onClick={toggleFullscreen}>
-          {expanded ? <><Minimize size={17}/><span className="exit-label">退出全屏</span></> : <Maximize size={17}/>}
+          {flat ? <X size={19}/> : expanded ? <><Minimize size={17}/><span className="exit-label">退出全屏</span></> : <Maximize size={17}/>}
         </button>
       </div>
     </div>
@@ -393,12 +501,15 @@ export function SimulatorShowcase({ documentTab, dismiss }: {
           <span className="phone-indicators"><Signal/><Wifi/><BatteryFull/></span>
         </div>
         <div className="phone-screen">
-          <iframe key={generation} ref={phone} src={url + "?view=mobile"} title="IPGW-Meta 手机 WebUI 演示"
-            onLoad={e => listen(e.currentTarget, "mobile")} />
+          <iframe key={generation} ref={phone} src={url + "?view=mobile&preview=mobile"} title="IPGW-Meta 手机 WebUI 演示"
+            onLoad={e => { syncPhone(); listen(e.currentTarget, "mobile"); }} />
         </div>
         <div className="phone-gesture" aria-hidden="true" />
       </div>}
     </div>
+    {flat && fullscreen.failed && <p className="fullscreen-error" role="status">
+      {immersive ? "请通过浏览器退出全屏" : "浏览器未允许沉浸全屏，可继续体验"}
+    </p>}
     <p className="demo-note">
       {engaged && !expanded && <button className="release-scroll" onClick={() => engage(undefined)}>退出交互</button>}
       {!expanded && <span className="wheel-hint"><Mouse size={14} aria-hidden="true"/>演示区完整显示后，移入窗口滚动内容，移出后滚动网页。</span>}

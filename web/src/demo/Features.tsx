@@ -157,6 +157,7 @@ function showRuleOverlay() {
 function DemoReconnect({ app }: { app: AppView }) {
   const dialog = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement>(null);
+  const hiddenChecks = app.keepAlive?.rules.filter(item => !item.rule.enabled && item.last_check_at).length ?? 0;
   const open = app.ruleDialog.open || app.profileDialog.open || Boolean(app.pendingConfirm);
   useLayoutEffect(() => {
     if (!open) return;
@@ -181,6 +182,10 @@ function DemoReconnect({ app }: { app: AppView }) {
       <div inert={open} onFocusCapture={event => { trigger.current = event.target; }}
         onClickCapture={event => { trigger.current = (event.target as Element).closest("button") ?? trigger.current; }}>
         <ReconnectPage app={app} />
+        {/* Move each hidden timestamp's line and space-y-1 gap below the list.
+            The real rule cards still collapse, and edits can resize the frame. */}
+        <div aria-hidden="true" className="text-meta"
+          style={{ height: `calc(${hiddenChecks} * (1lh + var(--spacing)))` }} />
       </div>
       {open && (
         <div className="demo-rule-dialog" ref={dialog} tabIndex={-1}

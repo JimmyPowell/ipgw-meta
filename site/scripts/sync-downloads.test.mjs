@@ -123,7 +123,7 @@ test('fail closed on invalid deployed state and retain the bootstrap version off
 
 const target = productionTarget(
   await readFile(new URL('../../web/src/demo/releases.ts', import.meta.url), 'utf8'),
-  await readFile(new URL('../src/content/docs/changelog.md', import.meta.url), 'utf8'),
+  await readFile(new URL('../src/content/docs/changelog/ui.md', import.meta.url), 'utf8'),
 );
 const { cli } = JSON.parse(await readFile(new URL('../src/download-versions.json', import.meta.url), 'utf8'));
 const revision = 'a'.repeat(40);

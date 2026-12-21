@@ -20,10 +20,17 @@ const guides: Item[] = [
   { label: '看懂全年流量与结算趋势', href: '/guides/devices-and-billing/#看懂全年流量与结算趋势', aliases: '热力图 流量统计' },
   { label: '用 Docker Compose 部署', href: '/getting-started/web-docker/#用-docker-compose-部署', aliases: 'docker 容器' },
   { label: '命令行客户端', href: '/getting-started/cli/', aliases: 'CLI 终端 命令行' },
+  { label: '命令速查', href: '/cli/commands/', aliases: 'CLI 命令行手册' },
+  { label: '开发者参考', href: '/developer/overview/', aliases: 'API SDK JSON' },
+  { label: 'WebUI HTTP API', href: '/developer/http/' },
+  { label: 'SSE 实时事件', href: '/developer/events/' },
   { label: '认证方式', href: '/guides/auth-methods/', aliases: '扫码 登录 认证' },
   { label: '换机与旧版迁移', href: '/getting-started/migration/' },
   { label: '常见问题', href: '/faq/', aliases: 'FAQ' },
-  { label: '更新日志', href: '/changelog/' },
+  { label: '更新日志', href: '/changelog/', aliases:'更新概览' },
+  { label: '桌面端与 WebUI 更新日志', href: '/changelog/ui/' },
+  { label: 'CLI 与 Go SDK 更新日志', href: '/changelog/cli/' },
+  { label: '官网更新日志', href: '/changelog/site/', aliases: '网站 周版本' },
 ];
 
 function chapters(): Item[] {
@@ -164,10 +171,10 @@ export async function docResults(input: string): Promise<Item[]> {
     const excerpt = section.excerpt.replace(/<\/?mark>|\u200b/g, '').trim();
     const label = section.title || page.meta.title;
     // Break equal text matches in favour of a specific answer over the landing page summary.
-    const guide = /^\/(guides|getting-started|faq)\//.test(page.url);
+    const guide = /^\/(guides|getting-started|faq|cli|developer)\//.test(page.url);
     const anchored = page.url !== '/' && section.url.includes('#');
     const score = (key(label).includes(key(term)) ? 10 : 0) + (key(excerpt).includes(key(term)) ? 4 : 0)
-      + (guide ? 2 : 0) + (anchored ? 1 : 0);
+      + (guide ? 2 : 0) + (anchored ? 1 : 0) + (anchored && page.url === '/faq/' ? 0.5 : 0);
     return { label, kind:page.meta.title, href:section.url, excerpt, icon:BookOpen, score };
   })).sort((a,b) => b.score-a.score);
 }

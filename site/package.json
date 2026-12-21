@@ -9,8 +9,11 @@
     "dev": "astro dev",
     "build:demo": "npm --prefix ../web run build:demo",
     "typecheck": "astro sync && tsc --noEmit",
-    "prebuild": "node --test scripts/svg-compat.test.mjs",
+    "contracts:update": "node scripts/contracts.mjs --write",
+    "contracts:verify": "node scripts/contracts.mjs --verify",
+    "prebuild": "node scripts/contracts.mjs && node --test scripts/svg-compat.test.mjs scripts/website-week.test.mjs scripts/handbook.test.mjs",
     "build": "npm run build:demo && astro build",
+    "postbuild": "node scripts/reading-links.mjs",
     "preview": "astro preview"
   },
   "dependencies": {

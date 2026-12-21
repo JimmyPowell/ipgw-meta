@@ -33,18 +33,6 @@
       padding: .12em .35em; border-radius: .35em; background: var(--soft);
       font-size: .88em; overflow-wrap: anywhere;
     }
-    & .expressive-code { --ec-brdRad: .85rem; --ec-brdCol: var(--line); }
-    & .expressive-code pre { overscroll-behavior-inline: contain; }
-    /* Keep the copy control outside horizontally scrolling command text. */
-    & .expressive-code .frame.is-terminal {
-      & .header { min-height: 2.65rem; }
-      & .header:has(+ pre[data-language="powershell"]) .title:empty::before { content: "PowerShell"; }
-      & .header:has(+ pre[data-language="bash"]) .title:empty::before { content: "Bash"; }
-      & .copy { inset-block-start: .25rem; inset-inline-end: .4rem; z-index: 2; }
-      & .copy button { width: 2.15rem; height: 2.15rem; background: transparent; border-radius: .5rem; }
-    }
-    & .expressive-code .copy button { opacity: .82; }
-    & .expressive-code .copy button:is(:hover,:focus-visible) { opacity: 1; }
     & ul { padding-inline-start: 1.35rem; }
     & ul > li + li { margin-block-start: .5rem; }
     & ul > li::marker { color: var(--copy); }
@@ -58,11 +46,16 @@
       color: var(--ink); background: var(--soft); font: 600 .85rem/1.6rem var(--sl-font);
     }
     & .starlight-aside {
-      border: 1px solid color-mix(in srgb, var(--sl-color-asides-border) 40%, transparent);
-      background: color-mix(in srgb, var(--sl-color-asides-border) 8%, transparent);
-      padding: 1.15rem 1.3rem; border-radius: 1rem; font-size: .95rem;
+      padding: 15px 17px 16px 15px; border: 0; border-inline-start: 3px solid light-dark(#b6bbc1,#595b5f);
+      background: var(--surface); border-radius: 4px 12px 12px 4px; font-size: .95rem;
+      color: light-dark(#31343a,#d9d9d9); line-height: 1.8;
+      & .starlight-aside__title { font-size: 1rem; color: light-dark(#454b54,#eee); margin-bottom: 6px; }
+      & code { display: inline-block; max-width: 100%; }
     }
-    & .starlight-aside__title { font-size: 1rem; }
+    & .starlight-aside--caution {
+      background: light-dark(#fcf6ec,#231d14); border-inline-start-color: light-dark(#cb8c39,#cb9141);
+      & .starlight-aside__title { color: light-dark(#99550d,#efb66e); }
+    }
     & .ipgw-table {
       max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain;
       border: 1px solid var(--line); border-radius: .9rem;
@@ -106,7 +99,7 @@
 .reading-body .ipgw-answer { margin: 0; }
 .ipgw-answer:not([hidden]) { border-bottom: 1px solid var(--line); padding: 0 0 1.5rem; }
 
-/* The two h2 sections each start a timeline. A version range remains a single entry. */
+/* Each product has its own timeline. A version range remains a single entry. */
 .page:has(.ipgw-reader[data-kind="changelog"]) .sl-markdown-content {
   & > .level-h2 { margin-bottom: 1.7rem; }
   & > :is(.level-h3, .level-h3 ~ :not(.level-h2)) {

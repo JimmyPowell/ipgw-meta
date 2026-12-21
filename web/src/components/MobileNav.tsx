@@ -1,56 +1,55 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Settings, SlidersHorizontal, Wifi } from "lucide-react";
 
+import { useDockMotion } from "../hooks/useDockMotion";
 import { groupForTab, MOBILE_NAV_GROUPS, type MobileGroupKey, type MobileTabKey } from "../lib/mobileTabs";
+import { DockRefraction } from "./DockGlass";
 
 const groupIcons: Record<MobileGroupKey, React.ReactNode> = {
-  status: <Wifi className="h-[21px] w-[21px]" />,
-  config: <SlidersHorizontal className="h-[21px] w-[21px]" />,
-  system: <Settings className="h-[21px] w-[21px]" />,
+  status: <Wifi />,
+  config: <SlidersHorizontal />,
+  system: <Settings />,
 };
 
 function useMobileBottomAvoidance(): boolean {
   const [needsGestureAvoidance, setNeedsGestureAvoidance] = useState(false);
-  const minHeightRef = useRef<number>(
-    typeof window !== "undefined" ? window.innerHeight : 0
-  );
-
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
+    let minHeight = window.innerHeight;
     const standaloneMQ = window.matchMedia(
       "(display-mode: standalone), (display-mode: fullscreen)"
     );
 
     const evaluate = () => {
       const h = window.innerHeight;
-      if (h > 0 && (minHeightRef.current === 0 || h < minHeightRef.current)) {
-        minHeightRef.current = h;
-      }
+      if (h > 0 && (!minHeight || h < minHeight)) minHeight = h;
       const isFullscreenOrPWA =
         standaloneMQ.matches ||
         Boolean(document.fullscreenElement) ||
         Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
-      const toolbarCollapsed =
-        minHeightRef.current > 0 && h - minHeightRef.current >= 36;
+      const toolbarCollapsed = minHeight > 0 && h - minHeight >= 36;
       setNeedsGestureAvoidance(isFullscreenOrPWA || toolbarCollapsed);
     };
 
     evaluate();
-    window.addEventListener("resize", evaluate);
-    document.addEventListener("fullscreenchange", evaluate);
-    standaloneMQ.addEventListener("change", evaluate);
-    window.visualViewport?.addEventListener("resize", evaluate);
-
-    return () => {
-      window.removeEventListener("resize", evaluate);
-      document.removeEventListener("fullscreenchange", evaluate);
-      standaloneMQ.removeEventListener("change", evaluate);
-      window.visualViewport?.removeEventListener("resize", evaluate);
-    };
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    window.addEventListener("resize", evaluate, options);
+    document.addEventListener("fullscreenchange", evaluate, options);
+    standaloneMQ.addEventListener("change", evaluate, options);
+    window.visualViewport?.addEventListener("resize", evaluate, options);
+    return () => listeners.abort();
   }, []);
 
   return needsGestureAvoidance;
+}
+
+// Only scroll the title strip. Keep the selected label out of its faded edges.
+function revealTitle(button: HTMLButtonElement) {
+  const row = button.parentElement!;
+  const left = button.offsetLeft - 16;
+  const right = button.offsetLeft + button.offsetWidth + 16 - row.clientWidth;
+  if (row.scrollLeft > left) row.scrollLeft = left;
+  else if (row.scrollLeft < right) row.scrollLeft = right;
 }
 
 export function MobileTopBar({
@@ -65,35 +64,25 @@ export function MobileTopBar({
   const activeGroupKey = groupForTab(activeTab);
   const activeGroup = MOBILE_NAV_GROUPS.find((g) => g.key === activeGroupKey) ?? MOBILE_NAV_GROUPS[0];
 
-  const rowRef = useRef<HTMLDivElement>(null);
   const activeButtonRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    const row = rowRef.current;
     const button = activeButtonRef.current;
-    if (!row || !button) return;
+    if (!button) return;
 
-    const reveal = () => {
-      const viewport = row.getBoundingClientRect();
-      const selected = button.getBoundingClientRect();
-      if (selected.left < viewport.left) row.scrollLeft += selected.left - viewport.left;
-      else if (selected.right > viewport.right) row.scrollLeft += selected.right - viewport.right;
-    };
-
-    reveal();
+    revealTitle(button);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(reveal);
-    observer.observe(row);
+    const observer = new ResizeObserver(() => revealTitle(button));
+    observer.observe(button.parentElement!);
     observer.observe(button);
     return () => observer.disconnect();
   }, [activeTab]);
 
   return (
     <header className="safe-top-bar fixed top-0 left-0 right-0 z-30 pointer-events-none">
-      {/* Extended progressive-blur immersive backdrop: stays solid behind title text, fades smoothly lower down */}
       <div className="harmony-topbar-bg absolute inset-0 -bottom-9 pointer-events-none" />
 
-      <div ref={rowRef} className="relative z-10 pointer-events-auto flex h-[56px] items-end gap-5 px-4 pb-3 overflow-x-auto">
+      <div className="mobile-titles relative z-10 pointer-events-auto flex h-[56px] items-center px-4 pt-2 overflow-x-auto">
         {activeGroup.tabs.map((item) => {
           const active = item.key === activeTab;
           return (
@@ -102,16 +91,15 @@ export function MobileTopBar({
               ref={active ? activeButtonRef : undefined}
               type="button"
               aria-current={active ? "page" : undefined}
-              onClick={() => onSelectTab(item.key)}
-              className={`relative inline-flex items-end shrink-0 whitespace-nowrap leading-none transition-all duration-200 cursor-pointer select-none ${
-                active
-                  ? "text-[26px] font-bold tracking-tight text-foreground"
-                  : "text-[18px] font-medium text-muted-foreground/80 hover:text-foreground"
-              }`}
+              onClick={(event) => {
+                if (active) revealTitle(event.currentTarget);
+                onSelectTab(item.key);
+              }}
+              className="relative inline-flex h-11 items-center shrink-0 whitespace-nowrap leading-none cursor-pointer select-none"
             >
               <span>{item.label}</span>
               {item.key === "about" && hasUpdate && (
-                <span className="pointer-events-none absolute -top-0.5 -right-2 h-1.5 w-1.5 rounded-full bg-amber-500" />
+                <span className="pointer-events-none absolute top-2 -right-2 h-1.5 w-1.5 rounded-full bg-amber-500" />
               )}
             </button>
           );
@@ -132,178 +120,135 @@ export function MobileBottomDock({
 }) {
   const needsGestureAvoidance = useMobileBottomAvoidance();
   const activeGroupKey = groupForTab(activeTab);
-  const activeIdx = Math.max(
-    0,
-    MOBILE_NAV_GROUPS.findIndex((g) => g.key === activeGroupKey)
-  );
+  const activeIdx = MOBILE_NAV_GROUPS.findIndex((g) => g.key === activeGroupKey);
   const count = MOBILE_NAV_GROUPS.length;
 
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const longPressTimerRef = useRef<number | null>(null);
-  const pointerIdRef = useRef<number | null>(null);
-  const startXRef = useRef(0);
-  const trackMetricsRef = useRef({ left: 0, width: 1 });
-  const dragActiveRef = useRef(false);
-  const hoverIdxRef = useRef(activeIdx);
+  const { pill, move } = useDockMotion(activeIdx);
+  const gesture = useRef<{
+    id: number;
+    start: number;
+    left: number;
+    slot: number;
+    timer: number;
+    dragging: boolean;
+    preview: number;
+  } | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+  // A tap can end before the first frame. Keep only the optical effect
+  // alive for the rise, without delaying navigation or pointer release.
+  const [lifting, setLifting] = useState(false);
+  const liftTimer = useRef<number>(undefined);
+  const highlightedIdx = preview ?? activeIdx;
 
-  const [dragging, setDragging] = useState(false);
-  const [dragLeftPx, setDragLeftPx] = useState<number | null>(null);
-  const [hoverIdx, setHoverIdx] = useState<number>(activeIdx);
+  useLayoutEffect(() => {
+    if (preview === null) move.current(activeIdx, false);
+  }, [activeIdx, preview, move]);
 
   useEffect(() => {
-    if (!dragging) {
-      setHoverIdx(activeIdx);
-      hoverIdxRef.current = activeIdx;
-    }
-  }, [activeIdx, dragging]);
-
-  useEffect(() => {
+    const cancel = () => {
+      clearTimeout(gesture.current?.timer);
+      clearTimeout(liftTimer.current);
+      setLifting(false);
+      gesture.current = null;
+      setPreview(null);
+    };
+    window.addEventListener("blur", cancel);
     return () => {
-      if (longPressTimerRef.current !== null) {
-        window.clearTimeout(longPressTimerRef.current);
-      }
+      window.removeEventListener("blur", cancel);
+      clearTimeout(liftTimer.current);
+      clearTimeout(gesture.current?.timer);
     };
   }, []);
 
-  const clearLongPress = () => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  };
-
-  const updateDragPosition = (clientX: number) => {
-    const { left, width } = trackMetricsRef.current;
-    if (width <= 0) return;
-    const slotW = width / count;
-    const relX = clientX - left;
-    const clampedLeft = Math.max(0, Math.min(width - slotW, relX - slotW / 2));
-    const idx = Math.max(0, Math.min(count - 1, Math.floor(relX / slotW)));
-    setDragLeftPx(clampedLeft);
-    if (idx !== hoverIdxRef.current) {
-      hoverIdxRef.current = idx;
-      setHoverIdx(idx);
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        navigator.vibrate(8);
-      }
+  const clamp = (n: number) => Math.max(0, Math.min(count - 1, n));
+  const drag = (clientX: number) => {
+    const g = gesture.current;
+    if (!g) return;
+    g.dragging = true;
+    const position = clamp((clientX - g.left) / g.slot - 0.5);
+    move.current(position, true);
+    const idx = Math.round(position);
+    if (idx !== g.preview) {
+      g.preview = idx;
+      setPreview(idx);
+      navigator.vibrate?.(8);
     }
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    const track = trackRef.current;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
-    trackMetricsRef.current = { left: rect.left, width: rect.width };
-    pointerIdRef.current = e.pointerId;
-    startXRef.current = e.clientX;
-    dragActiveRef.current = false;
-
-    try {
-      track.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore if pointer capture is unsupported.
-    }
-
-    const downX = e.clientX;
-    clearLongPress();
-    longPressTimerRef.current = window.setTimeout(() => {
-      dragActiveRef.current = true;
-      setDragging(true);
-      updateDragPosition(downX);
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        navigator.vibrate(10);
-      }
-    }, 140);
+    if (!e.isPrimary || e.button !== 0 || gesture.current) return;
+    const track = e.currentTarget;
+    const { left, width } = track.getBoundingClientRect();
+    if (!width) return;
+    const start = e.clientX;
+    const slot = width / count;
+    const idx = clamp(Math.floor((start - left) / slot));
+    track.setPointerCapture(e.pointerId);
+    clearTimeout(liftTimer.current);
+    setLifting(true);
+    liftTimer.current = window.setTimeout(() => setLifting(false), 170);
+    gesture.current = {
+      id: e.pointerId, start, left, slot, dragging: false, preview: idx,
+      timer: window.setTimeout(() => {
+        drag(start);
+        navigator.vibrate?.(10);
+      }, 140),
+    };
+    setPreview(idx);
+    move.current(idx, true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (pointerIdRef.current !== e.pointerId) return;
-    if (!dragActiveRef.current && Math.abs(e.clientX - startXRef.current) > 5) {
-      clearLongPress();
-      dragActiveRef.current = true;
-      setDragging(true);
-    }
-    if (dragActiveRef.current) {
-      updateDragPosition(e.clientX);
-    }
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    if (!g.dragging && Math.abs(e.clientX - g.start) <= 5) return;
+    clearTimeout(g.timer);
+    drag(e.clientX);
   };
 
   const finishPointer = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
-    if (pointerIdRef.current !== e.pointerId) return;
-    clearLongPress();
-    pointerIdRef.current = null;
-
-    const track = trackRef.current;
-    if (track) {
-      try {
-        if (track.hasPointerCapture(e.pointerId)) {
-          track.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // Ignore release errors.
-      }
-    }
-
-    const wasDragging = dragActiveRef.current;
-    dragActiveRef.current = false;
-    setDragging(false);
-    setDragLeftPx(null);
-
-    if (cancelled) return;
-
-    if (wasDragging) {
-      const target = MOBILE_NAV_GROUPS[hoverIdxRef.current];
-      if (target) onSelectGroup(target.key);
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    clearTimeout(g.timer);
+    gesture.current = null;
+    setPreview(null);
+    if (cancelled) {
+      clearTimeout(liftTimer.current);
+      setLifting(false);
     } else {
-      const { left, width } = trackMetricsRef.current;
-      const idx = Math.max(0, Math.min(count - 1, Math.floor(((e.clientX - left) / width) * count)));
-      const target = MOBILE_NAV_GROUPS[idx];
-      if (target) onSelectGroup(target.key);
+      const index = clamp(Math.floor((e.clientX - g.left) / g.slot));
+      onSelectGroup(MOBILE_NAV_GROUPS[index].key);
     }
   };
-
-  const highlightedIdx = dragging ? hoverIdx : activeIdx;
-  const pillStyle: React.CSSProperties =
-    dragging && dragLeftPx !== null
-      ? {
-          width: `calc(100% / ${count})`,
-          transform: `translate3d(${dragLeftPx}px, 0, 0) scale(1.04)`,
-          transition: "transform 38ms linear, background 160ms ease",
-        }
-      : {
-          width: `calc(100% / ${count})`,
-          transform: `translate3d(${activeIdx * 100}%, 0, 0) scale(1)`,
-          transition: "transform 340ms cubic-bezier(0.32, 0.72, 0, 1), background 200ms ease",
-        };
-
-  const bottomOffset = needsGestureAvoidance
-    ? "max(28px, env(safe-area-inset-bottom, 0px))"
-    : "max(12px, env(safe-area-inset-bottom, 0px))";
 
   return (
     <nav
       aria-label="主导航"
-      style={{ bottom: bottomOffset }}
-      className="fixed left-1/2 -translate-x-1/2 z-40 w-[min(calc(100%-4rem),204px)] transition-[bottom] duration-200"
+      data-raised={needsGestureAvoidance || undefined}
+      className="safe-bottom-dock"
     >
-      <div className="apple-liquid-dock rounded-full p-1">
+      <div className="apple-liquid-dock">
+        <DockRefraction />
         <div
-          ref={trackRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointer(e, false)}
           onPointerCancel={(e) => finishPointer(e, true)}
-          className="relative grid grid-cols-3 touch-none select-none"
+          onLostPointerCapture={(e) => {
+            if (e.target === e.currentTarget) finishPointer(e, true);
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          className="dock-track"
         >
-          {/* Soft borderless active / scrubbing capsule strictly aligned to 1/3 slot */}
           <div
+            ref={pill}
             aria-hidden="true"
-            style={pillStyle}
-            className={`pointer-events-none absolute top-0 bottom-0 left-0 rounded-full will-change-transform ${
-              dragging ? "apple-liquid-pill-dragging" : "apple-liquid-pill"
-            }`}
-          />
+            data-pressed={preview !== null || lifting || undefined}
+            className="apple-liquid-pill"
+          >
+            {/* A shallow bevel avoids duplicating the label under the moving rim. */}
+            <DockRefraction depth={0.26} />
+          </div>
 
           {MOBILE_NAV_GROUPS.map((group, idx) => {
             const active = idx === highlightedIdx;
@@ -315,17 +260,9 @@ export function MobileBottomDock({
                 onClick={(e) => {
                   if (e.detail === 0) onSelectGroup(group.key);
                 }}
-                className={`relative z-10 flex h-[44px] flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-150 cursor-pointer select-none ${
-                  active
-                    ? "text-[#007AFF] dark:text-[#4ca6ff] font-semibold"
-                    : "text-foreground/70 dark:text-foreground/75 hover:text-foreground"
-                }`}
+                className={active ? "dock-active" : undefined}
               >
-                <span
-                  className={`relative transition-transform duration-150 ${
-                    active && dragging ? "scale-110" : ""
-                  }`}
-                >
+                <span className="relative">
                   {groupIcons[group.key]}
                   {group.key === "system" && hasUpdate && (
                     <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background/80" />

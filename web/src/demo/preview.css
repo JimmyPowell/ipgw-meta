@@ -64,29 +64,54 @@ body:has(.demo-rule-dialog) .ip-sheet,
   .demo-reconnect .p-5 { padding: .75rem; }
 }
 
-/* The website draws the camera, clock and gesture bar above this full-bleed viewport.
-   Scroll through the translucent bars, while keeping controls inside the safe area. */
+/* In immersive mode the frame paints under the camera. The host passes the
+   clearance to the title and initial content, keeping the backdrop continuous. */
+.phone-flat .safe-top-bar { padding-top: var(--phone-top, 0px); }
+/* Stop the scrollable strip at the left edge of the host's 44px target.
+   The title strip supplies its own padding and fades at both ends. */
+.phone-immersive {
+  --exit-space: calc(42px + clamp(8px, (100vw - 288px) / 4, 16px));
+}
+.phone-immersive .safe-top-bar { padding-right: var(--exit-space); }
+.phone-immersive .mobile-titles { gap: 12px; }
+.phone-immersive .demo-qr { top: var(--phone-top); padding-inline: var(--exit-space); }
+.phone-flat .safe-bottom-dock {
+  /* Leave the centers of both reconnect switches outside the hit area. */
+  width: clamp(174px, 100% - 9.75rem, 246px);
+  bottom: 16px;
+  transition: none;
+}
+.phone-flat .dock-track button { height: 48px; gap: 2px; }
+.phone-flat .dock-track button svg { width: 23px; height: 23px; }
+.phone-flat main {
+  /* 56px header + 12px gap, 60px dock + 16px offset + 16px clearance. */
+  padding-block: calc(var(--phone-top, 0px) + 68px) 92px;
+  scroll-padding-block: calc(var(--phone-top, 0px) + 68px) 92px;
+}
+.phone-flat .safe-bottom-sheet { padding-bottom: 1.25rem; }
+
+/* The scaled showcase draws a simulated status area and gesture bar. */
 .phone-preview {
   --status-height: 12vw;
   --home-height: 8.75vw;
 }
 .phone-preview .safe-top-bar { padding-top: var(--status-height); }
-/* Keep the blur inside the header. A masked backdrop can end in a hard edge
-   when the browser composites the scaled phone iframe. */
+/* A transformed iframe can drop the backdrop mask. End the filtered
+   area near the top of the glyphs and fade through the rest of the row. */
 .phone-preview .safe-top-bar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
+  bottom: 36px;
+  mask-image: none;
 }
-.phone-preview .safe-top-bar .harmony-topbar-bg {
+.phone-preview .harmony-topbar-bg {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   mask-image: none;
-  background: linear-gradient(
-    var(--background), color-mix(in srgb, var(--background) 65%, transparent) 48%,
-    var(--background) calc(100% - 2.25rem), transparent 98%
+  background: linear-gradient(to top,
+    transparent 22px,
+    color-mix(in srgb, var(--background) 18%, transparent) 35px,
+    color-mix(in srgb, var(--background) 82%, transparent) 54px,
+    var(--background) 72px,
+    color-mix(in srgb, var(--background) 48%, transparent)
   );
 }
 .phone-preview main {
@@ -100,17 +125,17 @@ body:has(.demo-rule-dialog) .ip-sheet,
   position: fixed;
   z-index: 20;
   inset: auto 0 0;
-  height: calc(var(--home-height) + 3.5rem);
+  height: var(--home-height);
   pointer-events: none;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--background) 92%, transparent));
+  background: linear-gradient(transparent 40%, color-mix(in srgb, var(--background) 88%, transparent));
 }
 .phone-preview main::-webkit-scrollbar { display: none; }
-.phone-preview nav:has(.apple-liquid-dock) {
-  bottom: var(--home-height) !important;
-  width: min(72%, 246px);
+.phone-preview .safe-bottom-dock {
+  bottom: var(--home-height);
+  width: min(76%, 312px);
 }
-.phone-preview .apple-liquid-dock button { height: 52px; gap: 4px; }
-.phone-preview .apple-liquid-dock svg { width: 24px; height: 24px; }
-.phone-preview .apple-liquid-dock .text-meta { font-size: 13px; }
+.phone-preview .dock-track button { height: 58px; }
+.phone-preview .dock-track button svg { width: 26px; height: 26px; }
+.phone-preview .dock-track .text-meta { font-size: .8125rem; }
 .phone-preview .safe-bottom-sheet { padding-bottom: var(--home-height); }
 .phone-preview .demo-qr { top: var(--status-height); }

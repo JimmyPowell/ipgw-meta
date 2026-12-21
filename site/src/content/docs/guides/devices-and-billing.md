@@ -70,4 +70,4 @@ CLI 的 `ipgw-meta account` 也会显示套餐已用时长。三个历史查询�
 已保存的历史位于运行客户端或 WebUI 服务的设备上，数据库未加密，实例管理员可读取。关闭自动同步会保留记录，缩短保存期限或关闭某一保存类别会删除相应记录。确认前可在「管理数据」导出 ZIP 备份。
 :::
 
-导出 CSV 时可隐藏 IP 和编号，金额、流量和时间仍属于私人信息。请妥善保管导出的 CSV 和 ZIP。更多细节见[账单与历史使用说明](https://github.com/UnbalancedCat/ipgw-meta/blob/ui-v0.2.2-beta/docs/reference/webui.md#套餐与账单)。
+导出 CSV 时可隐藏 IP 和编号，金额、流量和时间仍属于私人信息。请妥善保管导出的 CSV 和 ZIP。更多细节见[账单与历史使用说明](/guides/web-service/#账单与历史)。

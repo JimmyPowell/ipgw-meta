@@ -15,6 +15,12 @@
 - 非紧急的小问题、优化项与技术债统一记录在 [`docs/upgrade/backlog.md`](docs/upgrade/backlog.md)，默认采取“攒一攒、随后续版本合并处理”的策略，不为单个小改动频繁发版。
 - 每次准备修改代码、准备发布新版本（`v1.x` / `ui-v*`）前，或用户单独询问时，主动查阅 [`docs/upgrade/backlog.md`](docs/upgrade/backlog.md)，列出当前 `待处理` / `搁置` 的相关条目，由用户决定本次是否一并处理、继续搁置或放弃；处理完成后同步更新对应条目状态。
 
+## 官网文档与版本
+
+- 操作指南独立撰写，页首的适用版本、来源和示例按已发布标签复核。技术参考提取流程见[官网运维手册](docs/operations/website.md#同步发行版手册)。主线未发布功能不提前写入站内手册。
+- 客户端日志分为 [UI](site/src/content/docs/changelog/ui.md) 和 [CLI](site/src/content/docs/changelog/cli.md)。[官网日志](site/src/content/docs/changelog/site.md)按北京时间的 ISO 周年与周次编号。开发预览、仅同步下载版本、重试和重新部署不升版。官网不单独打标签。
+- 修改来源、入口或接口时同步检查命令、参数、HTTP 操作、SSE、错误码与示例，维护站内链接和旧书签。切换软件版本须先核对发行包和镜像，保留现有部署条件。
+
 ## 开发与验证命令
 
 ```bash
@@ -27,6 +33,7 @@ make all
 官网（`site/` 初始化后）：
 
 ```bash
+npm --prefix site run contracts:verify
 npm --prefix site run typecheck
 npm --prefix site run build
 ```

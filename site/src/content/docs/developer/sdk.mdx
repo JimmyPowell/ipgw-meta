@@ -1,0 +1,64 @@
+---
+title: Go SDK
+description: 初始化客户端，查询网关，复用自助服务会话，按错误码处理失败。
+---
+
+import { Code } from '@astrojs/starlight/components';
+import spec from '../../../contracts.json';
+
+## 在已有 Go 模块中安装
+
+```bash
+go get github.com/UnbalancedCat/ipgw-meta@v1.9.5
+```
+
+### 查询当前出口
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+
+    ipgw "github.com/UnbalancedCat/ipgw-meta"
+)
+
+func main() {
+    client, err := ipgw.NewClient()
+    if err != nil {
+        fmt.Println("初始化失败", ipgw.CodeOf(err))
+        return
+    }
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+    state, err := client.Status(ctx)
+    if err != nil {
+        fmt.Println("查询失败", ipgw.CodeOf(err))
+        return
+    }
+    fmt.Println("网关会话状态", state.Session)
+}
+```
+
+这次查询不需要账号。输出示例为 `网关会话状态 offline`。网络异常可能输出 `查询失败 network`。按 [错误类型](/developer/errors/)处理，避免记录身份信息。`Status` 的 `Network` 和 `Session` 要分别判断，`Summary` 可能为空。
+
+## 选择调用
+
+- `WithBindIP` 指定已分配给本机的地址。`ListInterfaces` 枚举本地接口。先选择出口，再在同一客户端复查状态。
+- `Login` 要求显式目标账号。通过 `LoginRequest` 提供符合认证方式的输入，按 `Outcome` 和 `Status` 核对[登录结果](/guides/security/)。`Logout` 结束当前出口会话。遇到人工交互要求应交还用户处理。
+- `AccountSummary`、`ListSessions`、`ListBills` 等需要自助服务认证。只查一次可调用 Client 的便捷方法，连续查询用 `OpenDashboard`，成功后立即安排 `defer session.Close()`。`PageRequest` 按页读取。Gateway Key 只适用于网关。
+- `TrafficSnapshot` 采集流量快照，`CompareTrafficSnapshots` 比较两个快照。保留原始字节数，缺失记录不折算为零。
+
+## 客户端方法
+
+<Code code={spec.sdk.filter(s => s.includes('*Client') || s.startsWith('func With')).join('\n')} lang="go" title="Client" />
+
+## 自助服务会话
+
+<Code code={spec.sdk.filter(s => s.startsWith('func (s *DashboardSession)')).join('\n')} lang="go" title="DashboardSession" />
+
+## 错误和辅助函数
+
+<Code code={spec.sdk.filter(s => !s.includes('*Client') && !s.startsWith('func With') && !s.startsWith('func (s *DashboardSession)')).join('\n')} lang="go" title="Go" />

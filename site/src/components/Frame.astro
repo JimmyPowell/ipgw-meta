@@ -5,10 +5,20 @@ import HomeEnding from './landing/HomeEnding.astro';
 import Article from './reading/Article.astro';
 import DocumentDemo from './simulator/DocumentDemo.astro';
 import Palette from './search/Palette';
+import { timelines } from '../changelog';
+import Sources from './Sources.astro';
 import './frame.css';
+import './code.css';
 
 const { hasSidebar, sidebar, toc } = Astro.locals.starlightRoute;
 const headings = toc ? toc.items.flatMap(item => [item, ...item.children]) : [];
+const faq = Astro.url.pathname.replace(/\/$/, '') === '/faq';
+const logs = Astro.url.pathname.startsWith('/changelog/');
+const overview = Astro.url.pathname === '/changelog/';
+const libraryLabel = faq ? '问题分类' : logs ? '更新分类' : '文档目录';
+const entries = [{path:'/changelog/',name:'更新概览'}, ...timelines];
+const categories = headings.filter(h => h.depth === 2 && h.slug !== "_top");
+const groups = new Map(categories.flatMap(h => h.children.map(child => [child.slug, h.slug] as const)));
 const section = sidebar.find(item => item.type === 'group' &&
   item.entries.some(child => child.type === 'link' && child.isCurrent));
 ---
@@ -23,13 +33,21 @@ const section = sidebar.find(item => item.type === 'group' &&
   {hasSidebar ? (
     <>
       <nav class="reading-bar" aria-label="阅读工具">
-        <button aria-expanded="false" aria-controls="library"><BookOpen/>文档目录<ChevronDown/></button>
-        <button aria-expanded="false" aria-controls="chapters"><List/>本页章节<ChevronDown/></button>
+        <button aria-expanded="false" aria-controls="library"><BookOpen/>{libraryLabel}<ChevronDown/></button>
+        {!overview && <button aria-expanded="false" aria-controls="chapters"><List/>{logs ? '版本列表' : '本页章节'}<ChevronDown/></button>}
         <button data-find><FileSearch/>查找本文</button>
       </nav>
       <div class="reading-layout">
-        <nav id="library" class="reading-side" aria-label="文档目录">
-          {sidebar.map(entry => entry.type === 'group' ?
+        <nav id="library" class="reading-side" aria-label={libraryLabel}>
+          {faq ? <section>
+            <a href="/getting-started/desktop-gui/">← 返回文档</a>
+            <strong>问题分类</strong>
+            {categories.map(h => <a data-category={h.slug} href={'#' + h.slug}>{h.text}</a>)}
+          </section> : logs ? <section>
+            <a href="/getting-started/desktop-gui/">← 返回文档</a>
+            <strong>更新日志</strong>
+            {entries.map(entry => <a href={entry.path} aria-current={entry.path === Astro.url.pathname ? 'page' : undefined}>{entry.name}</a>)}
+          </section> : sidebar.map(entry => entry.type === 'group' ?
             <section>
               <strong>{entry.label}</strong>
               {entry.entries.map(link => link.type === 'link' &&
@@ -38,13 +56,14 @@ const section = sidebar.find(item => item.type === 'group' &&
             <a href={entry.href} aria-current={entry.isCurrent ? 'page' : undefined}>{entry.label}</a>)}
         </nav>
         <div class="reading-body">
-          <div class="reading-category">{section?.label ?? '项目参考'}</div>
+          <div class="reading-category">{logs ? '更新日志' : section?.label ?? '项目参考'}</div>
+          <Sources />
           <slot />
         </div>
         <nav id="chapters" class="reading-side" aria-label="本页章节">
           <button data-find><FileSearch/>查找本文</button>
-          <strong>本页章节</strong>
-          {headings.map(h => <a href={'#' + h.slug} class:list={{ nested: h.depth > 2 }}
+          {!overview && <strong>{logs ? '版本列表' : '本页章节'}</strong>}
+          {headings.filter(h => !logs || h.depth === 3).map(h => <a data-group={faq ? groups.get(h.slug) ?? '' : undefined} href={'#' + h.slug} class:list={{ nested: h.depth > 2 }}
             aria-current={h.slug === '_top' ? 'location' : undefined}>{h.text}</a>)}
         </nav>
       </div>

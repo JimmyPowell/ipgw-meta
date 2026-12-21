@@ -27,7 +27,9 @@
 }
 
 :root {
-  color-scheme: light;
+  /* The app already follows system dark mode via .dark. Prevent an
+     additional browser recolor when the user selects the light palette. */
+  color-scheme: only light;
   --background: #f8fafc;
   --foreground: #0f172a;
   --card: #ffffff;
@@ -114,84 +116,232 @@ input[type="number"] {
   border-radius: 9999px;
 }
 
-/* Immersive Progressive-Blur Top Bar (sheer translucent top -> smooth invisible fade below title) */
+/* Fade the tint through the title itself. Measure from the bottom so
+   a taller camera inset only extends the blur above the title row. */
+.safe-top-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -12px;
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
+  backdrop-filter: blur(5px) saturate(135%);
+  mask-image: linear-gradient(to top, transparent 10px, #0002 21px, #0008 36px, #000e 52px, #000 68px);
+}
+
 .harmony-topbar-bg {
-  background: linear-gradient(
-    to bottom,
-    rgba(248, 250, 252, 0.58) 0%,
-    rgba(248, 250, 252, 0.44) 60%,
-    rgba(248, 250, 252, 0.14) 84%,
-    rgba(248, 250, 252, 0) 100%
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  background: linear-gradient(to top,
+    transparent 26px,
+    color-mix(in srgb, var(--background) 32%, transparent) 60px,
+    color-mix(in srgb, var(--background) 44%, transparent) 80px,
+    color-mix(in srgb, var(--background) 50%, transparent)
   );
-  -webkit-backdrop-filter: blur(18px) saturate(190%);
-  backdrop-filter: blur(18px) saturate(190%);
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 62%,
-    rgba(0, 0, 0, 0.45) 84%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 62%,
-    rgba(0, 0, 0, 0.45) 84%,
-    transparent 100%
-  );
+  mask-image: linear-gradient(to top, transparent 20px, #0002 28px, #0009 37px, #000e 46px, #000 60px);
 }
 
-.dark .harmony-topbar-bg {
-  background: linear-gradient(
-    to bottom,
-    rgba(9, 9, 11, 0.56) 0%,
-    rgba(9, 9, 11, 0.42) 60%,
-    rgba(9, 9, 11, 0.14) 84%,
-    rgba(9, 9, 11, 0) 100%
-  );
+.mobile-titles {
+  gap: 16px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 16px;
+  mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+.mobile-titles button {
+  font-size: 22px;
+  text-shadow: 0 1px 4px color-mix(in srgb, var(--background) 65%, transparent);
+  font-weight: 500;
+  padding-top: 4px;
+  color: var(--muted-foreground);
+}
+.mobile-titles button[aria-current] {
+  font-size: 28px;
+  font-weight: 700;
+  padding-top: 0;
+  color: var(--foreground);
+}
+@media (hover: hover) {
+  .mobile-titles button:hover { color: var(--foreground); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-titles button {
+    transition-property: font-size, font-weight, padding-top, color;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(.22,.8,.25,1);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .safe-top-bar { background: var(--background); }
+  .safe-top-bar::before, .harmony-topbar-bg { display: none; }
 }
 
-/* Cohesive Frosted Glass Floating Dock (harmonized with zinc dark/slate light card palette) */
 .apple-liquid-dock {
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.1);
+  --selected: #004da9;
+  --selection: rgb(0 92 189 / .105);
+}
+.dark .apple-liquid-dock {
+  --selected: #9bd1ff;
+  --selection: rgb(104 185 255 / .17);
+}
+
+/* Two separate lenses. Only the moving one grows beyond the outer rim. */
+.apple-liquid-dock {
+  --tint: 255 255 255;
+  --edge: rgb(255 255 255 / .96);
+  --shade: rgb(17 32 56 / .19);
+  position: relative;
+  border-radius: 999px;
+  padding: 6px;
+  color: #17202c;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 8px 28px -5px var(--shade), 0 1px 4px rgb(0 0 0 / .08);
 }
 
 .dark .apple-liquid-dock {
-  background: rgba(24, 24, 27, 0.72);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.55);
+  --tint: 25 26 30;
+  --edge: rgb(255 255 255 / .56);
+  --shade: rgb(0 0 0 / .52);
+  color: #fafafa;
 }
 
-/* Subtle borderless active indicator capsule */
+.apple-liquid-dock::before,
+.dock-refraction,
+.apple-liquid-pill::before,
+.apple-liquid-pill::after {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Opaque without filters, frosted without SVG, refractive when available. */
+.apple-liquid-dock::before {
+  content: "";
+  background: rgb(var(--tint));
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .apple-liquid-dock::before {
+    background: rgb(var(--tint) / .44);
+    -webkit-backdrop-filter: blur(3px) saturate(145%);
+    backdrop-filter: blur(3px) saturate(145%);
+  }
+
+  /* Frost the symbols' backdrop after refraction. Leave the outer bevel
+     clear and keep this layer below both the buttons and the moving lens. */
+  .apple-liquid-dock:where(:has(> svg))::before {
+    content: none;
+  }
+  .apple-liquid-dock:where(:has(> svg))::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: rgb(var(--tint) / .36);
+    -webkit-backdrop-filter: blur(2px) saturate(145%);
+    backdrop-filter: blur(2px) saturate(145%);
+    mask-image: linear-gradient(transparent 4%, #000 24%, #000 79%, transparent 96%);
+  }
+}
+
+.dock-track {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  touch-action: none;
+  user-select: none;
+}
+.dock-track::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  border-radius: 999px;
+  box-shadow: inset 0 1.5px 1px var(--edge), inset 0 -1px 1px #fff6,
+    inset 1px 0 2px #fff5, inset -1px 0 1px #fff4, inset 0 -3px 5px -3px var(--shade);
+}
+
+.dock-track button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  gap: 3px;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 120ms ease-out;
+}
+.dock-track .dock-active { color: var(--selected); font-weight: 650; }
+.dock-active svg { stroke-width: 2.35; }
+/* Keep labels readable even when the lens straddles two icons. */
+.dock-track .text-meta {
+  z-index: 3;
+  text-shadow: 0 0 3px rgb(var(--tint)), 0 1px 2px rgb(var(--tint) / .85);
+}
+.dock-track button svg { filter: drop-shadow(0 0 2px rgb(var(--tint) / .8)); }
+
+/* A quiet selection at rest. During a press the lens rises above the
+   symbols, so the rim bends them only as it passes over them. */
 .apple-liquid-pill {
-  background: rgba(15, 23, 42, 0.065);
-  border: none;
-  box-shadow: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 3);
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--selection);
+  transition: background-color 140ms ease-out;
+}
+.apple-liquid-pill[data-pressed] {
+  z-index: 2;
+  background: transparent;
+}
+.apple-liquid-pill:not([data-pressed]) .dock-refraction { visibility: hidden; }
+
+.apple-liquid-pill::before,
+.apple-liquid-pill::after {
+  content: "";
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.apple-liquid-pill::before {
+  background: radial-gradient(ellipse 68% 20% at 35% 0, var(--edge), transparent);
+  box-shadow: 0 7px 19px -3px var(--shade), inset 0 -3px 6px #2753861f;
+}
+.apple-liquid-pill::after {
+  padding: 1.5px;
+  background: linear-gradient(145deg, var(--edge) 12%, #fff2 47%, var(--edge) 88%);
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+}
+.apple-liquid-pill[data-pressed]::before,
+.apple-liquid-pill[data-pressed]::after { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .apple-liquid-pill { transition: scale 240ms cubic-bezier(.22, 1.25, .46, 1), background-color 140ms; }
+  /* 84 × 52 → 109 × 76. The 64px dock and the button hit areas stay fixed. */
+  .apple-liquid-pill[data-pressed] {
+    scale: 1.3 1.46;
+    transition-duration: 155ms, 80ms;
+  }
+  .dock-track button > span:first-child { transition: scale 160ms ease-out; }
+  .apple-liquid-pill[data-pressed] ~ .dock-active > span:first-child { scale: 1.1; }
 }
 
-.dark .apple-liquid-pill {
-  background: rgba(255, 255, 255, 0.09);
-  border: none;
-  box-shadow: none;
-}
-
-/* Softly magnified capsule while pressing & scrubbing */
-.apple-liquid-pill-dragging {
-  background: rgba(15, 23, 42, 0.1);
-  border: none;
-  box-shadow: none;
-}
-
-.dark .apple-liquid-pill-dragging {
-  background: rgba(255, 255, 255, 0.14);
-  border: none;
-  box-shadow: none;
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .apple-liquid-dock::before {
+    content: "";
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dock-refraction, .apple-liquid-dock::after, .apple-liquid-pill::before,
+  .apple-liquid-pill::after, .dock-track::before { display: none; }
+  .dock-track .dock-active { outline: 2px solid currentColor; outline-offset: -2px; }
 }
 
 .safe-top-bar {
@@ -199,8 +349,15 @@ input[type="number"] {
 }
 
 .safe-bottom-dock {
-  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 40;
+  width: min(100% - 2rem, 264px);
+  transition: bottom 200ms;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
+.safe-bottom-dock[data-raised] { bottom: max(28px, env(safe-area-inset-bottom, 0px)); }
 
 .safe-bottom-sheet {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));

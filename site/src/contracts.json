@@ -1,0 +1,302 @@
+{
+  "versions": {
+    "cli": "v1.9.5",
+    "ui": "ui-v0.2.2-beta",
+    "docker": "0.2.2-beta"
+  },
+  "sources": {
+    "v1.9.5": {
+      "operations/offline-install": {
+        "blob": "2e23bdb568f745e40b663e0a32e4d071aa58bf8d"
+      },
+      "operations/config-migration": {
+        "blob": "27e419e5652aca172f1a0ec14413523312e77038"
+      },
+      "reference/cli": {
+        "blob": "aac3acbe55870c0b371d84829da2f8096a31c8a0"
+      },
+      "reference/json-cli": {
+        "blob": "d85ac8d8702862e5046be19a345d3bbe57ecf9e0"
+      },
+      "reference/go-sdk": {
+        "blob": "dd74dc90637dde24faafa39b8eb5042094af2b21"
+      },
+      "runbooks/tun-troubleshooting": {
+        "blob": "4d3e3d87f94e9532c508ebdc698db6b05cb195ab"
+      },
+      "runbooks/headless-auth": {
+        "blob": "1b045800e0370baf09a78550b4b108bd1b67aea5"
+      },
+      "architecture/protocol-correctness": {
+        "blob": "77574a17ef2689096647fbd2fdef95443ce783f1"
+      },
+      "compatibility/auth-capabilities": {
+        "blob": "9e45d43a422f603b78d9d92ff19fc363b8c04aed"
+      },
+      "architecture/security": {
+        "blob": "38a0f60307871cff913ba384e7445213e506a925"
+      }
+    },
+    "ui-v0.2.2-beta": {
+      "architecture/security": {
+        "blob": "38a0f60307871cff913ba384e7445213e506a925"
+      },
+      "operations/ui-install": {
+        "blob": "93461f6503daada2208bcd66555864952e59f7ad"
+      },
+      "reference/webui": {
+        "blob": "dd2b0ae8f6ec21e6b7547bda302b3b70a333ad0f"
+      },
+      "dockerhub": {
+        "blob": "2cb2c818d9ab98d89933263cdc004d0386c07f09"
+      }
+    },
+    "ui-v0.2.0-beta": {
+      "operations/ui-install": {
+        "blob": "c01f7a43d5c07a64e0cab4b86a51beede142f210"
+      }
+    }
+  },
+  "tree": [
+    "ipgw-meta",
+    "  status",
+    "  login [-m|--method password|qr|sms|key] [--qr-provider neu|wechat] [--qr-image] [-s|--switch]",
+    "  logout [-a|--all] [-y|--yes]",
+    "  session",
+    "    list [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "    kick [<id>...] [-a|--all] [-y|--yes] [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "  account",
+    "    [summary] [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "    usage [--page N] [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "    bills [--page N] [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "    recharges [--page N] [-m|--method password|qr|sms] [--qr-provider neu|wechat] [--qr-image]",
+    "  network",
+    "    list",
+    "    scan [--scope all|bound]",
+    "  profile",
+    "    list",
+    "    show [NAME]",
+    "    add NAME ...",
+    "    edit NAME [--username USER] [--network-bind-ip IPv4|--clear-bind-ip] [--switch refuse|logout-current] [--qr-provider neu|wechat|--clear-qr-provider] [--credential-provider PROVIDER] [--credential-ref REF] [--rotate-credential] [--default]",
+    "    default NAME",
+    "    remove NAME",
+    "    migrate [-y|--yes] [--credential PROFILE=PROVIDER]",
+    "    export FILE (--profile NAME | --all)",
+    "    import FILE [--skip-existing] [--credential NAME=PROVIDER]... [-y|--yes]",
+    "  keepalive",
+    "    run -m|--method key|password [--interval SECONDS]",
+    "    systemd -m|--method key|password [--interval SECONDS]",
+    "  doctor [--probe]",
+    "  logo [-s|--style pixel|shade|ascii|all]",
+    "  update [--check] [-y|--yes]",
+    "  help [command]"
+  ],
+  "globals": [
+    "`--json` / `--output json`",
+    "`--output human`",
+    "`--profile NAME`",
+    "`--bind-ip IPv4`",
+    "`--config PATH`",
+    "`-V` / `--version`",
+    "`-h` / `--help`"
+  ],
+  "exits": {
+    "0": "成功，包括 offline status、already_online、already_offline",
+    "1": "`internal` 或未分类错误",
+    "2": "usage、`config`、`invalid_argument`、`unsupported`",
+    "3": "`network`、deadline",
+    "4": "`authentication`",
+    "5": "`session_conflict`",
+    "6": "`protocol_changed`",
+    "7": "`interaction_required`",
+    "130": "用户取消、Ctrl-C、`context.Canceled`"
+  },
+  "sdk": [
+    "func (c *Client) Login(ctx context.Context, request LoginRequest) (result LoginResult, resultErr error)",
+    "func (c *Client) Logout(ctx context.Context) (result LogoutResult, resultErr error)",
+    "func NewClient(options ...Option) (*Client, error)",
+    "func (c *Client) ListDailyTraffic(ctx context.Context, auth DashboardAuthRequest) ([]DailyTraffic, error)",
+    "func (s *DashboardSession) ListDailyTraffic(ctx context.Context) (records []DailyTraffic, resultErr error)",
+    "func (c *Client) OpenDashboard(ctx context.Context, request DashboardAuthRequest) (session *DashboardSession, resultErr error)",
+    "func (c *Client) ListSessions(ctx context.Context, request DashboardAuthRequest) ([]OnlineSession, error)",
+    "func (c *Client) AccountSummary(ctx context.Context, request DashboardAuthRequest) (AccountSummary, error)",
+    "func (c *Client) KickSessions(ctx context.Context, request KickSessionsRequest) (SessionKickResult, error)",
+    "func (c *Client) ListUsageHistory(ctx context.Context, auth DashboardAuthRequest, page PageRequest) ([]UsageRecord, error)",
+    "func (c *Client) ListBills(ctx context.Context, auth DashboardAuthRequest, page PageRequest) ([]BillRecord, error)",
+    "func (c *Client) ListRecharges(ctx context.Context, auth DashboardAuthRequest, page PageRequest) ([]RechargeRecord, error)",
+    "func (s *DashboardSession) Close() error",
+    "func (s *DashboardSession) Refresh(ctx context.Context) (resultErr error)",
+    "func (s *DashboardSession) ListSessions(ctx context.Context) (sessions []OnlineSession, resultErr error)",
+    "func (s *DashboardSession) AccountSummary(ctx context.Context) (summary AccountSummary, resultErr error)",
+    "func (s *DashboardSession) KickSessions(ctx context.Context, sessionIDs []string) (result SessionKickResult, resultErr error)",
+    "func (s *DashboardSession) KickAllSessions(ctx context.Context) (result SessionKickResult, resultErr error)",
+    "func (s *DashboardSession) ListUsageHistory(ctx context.Context, req PageRequest) (records []UsageRecord, resultErr error)",
+    "func (s *DashboardSession) ListBills(ctx context.Context, req PageRequest) (records []BillRecord, resultErr error)",
+    "func (s *DashboardSession) ListRecharges(ctx context.Context, req PageRequest) (records []RechargeRecord, resultErr error)",
+    "func BusinessHelpIDOf(err error) string",
+    "func (details InteractionDetails) MarshalJSON() ([]byte, error)",
+    "func (e *Error) Error() string",
+    "func (e *Error) Unwrap() error",
+    "func CodeOf(err error) ErrorCode",
+    "func IsCode(err error, code ErrorCode) bool",
+    "func (c *Client) ListInterfaces(ctx context.Context) ([]Interface, error)",
+    "func WithBindIP(ip netip.Addr) Option",
+    "func WithRoundTripper(roundTripper http.RoundTripper) Option",
+    "func WithObserver(observer Observer) Option",
+    "func WithProtocolStateStore(store ProtocolStateStore) Option",
+    "func (c *Client) Status(ctx context.Context) (Status, error)",
+    "func BillingMonth(t time.Time) string",
+    "func (s *DashboardSession) TrafficSnapshot(ctx context.Context) (TrafficSnapshot, error)",
+    "func (s Status) TrafficSnapshot() (TrafficSnapshot, bool)",
+    "func CompareTrafficSnapshots(a, b TrafficSnapshot) (TrafficDelta, error)",
+    "func (Credential) MarshalJSON() ([]byte, error)",
+    "func (Credential) String() string",
+    "func (Credential) GoString() string",
+    "func (f CredentialProviderFunc) Credential(ctx context.Context, req CredentialRequest) (Credential, error)",
+    "func (QRCodePrompt) MarshalJSON() ([]byte, error)",
+    "func (QRCodePrompt) String() string",
+    "func (QRCodePrompt) GoString() string",
+    "func (f InteractionHandlerFunc) PromptQRCode(ctx context.Context, prompt QRCodePrompt) error",
+    "func (SMSCaptchaPrompt) MarshalJSON() ([]byte, error)",
+    "func (SMSCaptchaPrompt) String() string",
+    "func (SMSCaptchaPrompt) GoString() string",
+    "func (SMSCaptchaResponse) MarshalJSON() ([]byte, error)",
+    "func (SMSCaptchaResponse) String() string",
+    "func (SMSCaptchaResponse) GoString() string",
+    "func (SMSCodeResponse) MarshalJSON() ([]byte, error)",
+    "func (SMSCodeResponse) String() string",
+    "func (SMSCodeResponse) GoString() string",
+    "func (f ObserverFunc) Observe(ctx context.Context, event Event)"
+  ],
+  "json": {
+    "schema": 1,
+    "top": [
+      "schema_version",
+      "command",
+      "ok",
+      "data"
+    ],
+    "status": [
+      "network",
+      "session",
+      "username",
+      "online_ip",
+      "observed_at",
+      "summary"
+    ],
+    "error": [
+      "code",
+      "message",
+      "retryable",
+      "details"
+    ]
+  },
+  "routes": [
+    "DELETE /api/v1/account/bills/history",
+    "DELETE /api/v1/auth/session",
+    "DELETE /api/v1/keepalive/rules/{id}",
+    "DELETE /api/v1/login/qr",
+    "DELETE /api/v1/login/sms",
+    "DELETE /api/v1/logs",
+    "DELETE /api/v1/profiles/{name}",
+    "GET /api/v1/account/bills",
+    "GET /api/v1/account/bills/history",
+    "GET /api/v1/account/history/accounts",
+    "GET /api/v1/account/history/sync",
+    "GET /api/v1/account/recharges",
+    "GET /api/v1/account/summary",
+    "GET /api/v1/account/usage",
+    "GET /api/v1/activities",
+    "GET /api/v1/auth/status",
+    "GET /api/v1/desktop/autostart",
+    "GET /api/v1/desktop/tray-mode",
+    "GET /api/v1/events",
+    "GET /api/v1/health",
+    "GET /api/v1/keepalive",
+    "GET /api/v1/login/qr/status",
+    "GET /api/v1/login/sms/status",
+    "GET /api/v1/logs",
+    "GET /api/v1/logs/download",
+    "GET /api/v1/network/interfaces",
+    "GET /api/v1/preferences",
+    "GET /api/v1/profiles",
+    "GET /api/v1/sessions",
+    "GET /api/v1/status",
+    "GET /api/v1/system/backup",
+    "GET /api/v1/system/diagnostics",
+    "GET /api/v1/system/info",
+    "GET /api/v1/system/web-config",
+    "GET /api/v1/update/changelog",
+    "GET /api/v1/update/check",
+    "GET /api/v1/update/status",
+    "POST /api/v1/account/bills",
+    "POST /api/v1/account/history/capture",
+    "POST /api/v1/account/history/clear",
+    "POST /api/v1/account/history/delete",
+    "POST /api/v1/account/history/export",
+    "POST /api/v1/account/history/import",
+    "POST /api/v1/account/history/link",
+    "POST /api/v1/account/history/preview",
+    "POST /api/v1/account/history/records",
+    "POST /api/v1/account/history/release",
+    "POST /api/v1/account/history/retry-storage",
+    "POST /api/v1/account/history/settings",
+    "POST /api/v1/account/history/snapshots",
+    "POST /api/v1/account/history/statistics",
+    "POST /api/v1/account/history/sync",
+    "POST /api/v1/account/recharges",
+    "POST /api/v1/account/summary",
+    "POST /api/v1/account/usage",
+    "POST /api/v1/auth/session",
+    "POST /api/v1/dashboard/qr/start",
+    "POST /api/v1/desktop/open-dashboard",
+    "POST /api/v1/desktop/open-help",
+    "POST /api/v1/desktop/open-path",
+    "POST /api/v1/desktop/window",
+    "POST /api/v1/keepalive/rules",
+    "POST /api/v1/keepalive/toggle-all",
+    "POST /api/v1/keepalive/trigger",
+    "POST /api/v1/login",
+    "POST /api/v1/login/sms/captcha",
+    "POST /api/v1/login/sms/code",
+    "POST /api/v1/login/sms/start",
+    "POST /api/v1/logout",
+    "POST /api/v1/logout/all",
+    "POST /api/v1/logs/recording",
+    "POST /api/v1/network/scan",
+    "POST /api/v1/profiles",
+    "POST /api/v1/profiles/purpose",
+    "POST /api/v1/profiles/purpose/reset",
+    "POST /api/v1/profiles/{name}/default",
+    "POST /api/v1/sessions",
+    "POST /api/v1/sessions/kick",
+    "POST /api/v1/system/restore",
+    "POST /api/v1/update/apply",
+    "POST /api/v1/update/changelog/seen",
+    "POST /api/v1/update/preview",
+    "PUT /api/v1/account/bills/history",
+    "PUT /api/v1/desktop/autostart",
+    "PUT /api/v1/desktop/tray-mode",
+    "PUT /api/v1/keepalive",
+    "PUT /api/v1/logs/level",
+    "PUT /api/v1/preferences",
+    "PUT /api/v1/system/web-config"
+  ],
+  "events": [
+    "activity",
+    "autostart",
+    "dashboard_data",
+    "history_changed",
+    "history_sync",
+    "keepalive",
+    "log",
+    "preferences",
+    "qr_prompt",
+    "qr_status",
+    "sms_captcha",
+    "sms_status",
+    "status",
+    "update_progress"
+  ],
+  "implementation": "c92784d94e18545d865744b82a50187c84441f10"
+}

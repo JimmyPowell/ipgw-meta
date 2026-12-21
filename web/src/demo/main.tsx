@@ -18,7 +18,7 @@ const scenes = ["overview", "account", "sessions", "reconnect", "network"] as co
 
 function Demo() {
   const model = useApplication();
-  const { auth, notify, setTheme, selectTab, tab, selectedProfile, profileLoad } = model;
+  const { auth, notify, setTheme, selectTab, selectedProfile, profileLoad } = model;
 
   useLayoutEffect(() => {
     // The published app uses native dialogs and portals. Only allow free text in
@@ -103,8 +103,9 @@ function Demo() {
   }, [selectedProfile, selectTab, setTheme, model.isMainMiniMode]);
 
   useEffect(() => {
-    if (auth?.authenticated && profileLoad === "ready") send({ type: "ipgw-demo:ready", tab });
-  }, [auth?.authenticated, profileLoad, tab]);
+    // The host replies with its theme. Navigation must not reset a local choice.
+    if (auth?.authenticated && profileLoad === "ready") send({ type: "ipgw-demo:ready" });
+  }, [auth?.authenticated, profileLoad]);
 
   // The website hosts the app in a separate document. Let the app consume
   // Escape for its own overlays before passing it to the outer full-screen UI.
@@ -127,10 +128,11 @@ function Demo() {
   }, [model]);
 
   if (!auth?.authenticated) return <p role="status">正在加载演示…</p>;
+  const mobile = !tray && (model.mobileViewport || model.isMobilePreview);
   const app: AppView = {
-    ...model, auth: { ...auth, desktop_mode: tray || !model.mobileViewport },
+    ...model, auth: { ...auth, desktop_mode: !mobile },
     protectedRuleIds,
-    isTrayRoute: tray, isMainMiniMode: false, isMobileLayout: !tray && model.mobileViewport,
+    isTrayRoute: tray, isMainMiniMode: false, isMobileLayout: mobile,
     selectProfile: name => window.dispatchEvent(new CustomEvent("ipgw-demo:select", { detail: name })),
     setOneTimeDialog: choice => {
       if (!choice) return model.setOneTimeDialog(null);

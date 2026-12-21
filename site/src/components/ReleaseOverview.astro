@@ -1,0 +1,32 @@
+---
+import { timelines } from '../changelog';
+---
+<div class="updates">
+  {timelines.map(line => <a href={line.href}>
+    <strong>{line.name}</strong><span>{line.version} →</span>
+    <p>{line.summary}</p>
+  </a>)}
+</div>
+<script is:inline data-cfasync="false">
+  // Old bookmarks and search results used a single page with heading fragments.
+  (() => {
+    function follow() {
+      let id;
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+      const line = /^(ui-v\d|桌面客户端与-webui)/.test(id) ? 'ui'
+        : /^(v\d|命令行-cli-与-go-sdk)/.test(id) ? 'cli' : '';
+      if (line) location.replace('/changelog/' + line + '/' + location.search + location.hash);
+    }
+    follow();
+    window.addEventListener('hashchange', follow);
+  })();
+</script>
+<style>
+  .updates a { display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:.4rem 1rem;
+    padding:1.35rem 0; border-bottom:1px solid var(--line); text-decoration:none!important; }
+  .updates strong { font-size:1.15rem; }
+  .updates span { font-size:.94rem; font-variant-numeric:tabular-nums; }
+  .updates p { grid-column:1/-1; margin:0; color:var(--copy); }
+  .updates a:hover strong { color:var(--accent); }
+  @media(max-width:28rem) { .updates a { grid-template-columns:1fr; } }
+</style>

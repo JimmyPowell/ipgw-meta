@@ -17,6 +17,7 @@ const menus = [
         ['桌面客户端', '/getting-started/desktop-gui/'],
         ['NAS 与 Docker', '/getting-started/web-docker/'],
         ['命令行工具', '/getting-started/cli/'],
+        ['命令行手册', '/cli/overview/'],
       ] },
       { title: '在线体验', links: [
         ['桌面首页', demo, 'desktop'],
@@ -49,6 +50,7 @@ const menus = [
         ['升级桌面端', '/getting-started/desktop-gui/#从旧版升级'],
         ['换机与旧版迁移', '/getting-started/migration/'],
         ['查看脱敏日志', '/guides/network-and-reconnect/#查看和导出脱敏日志'],
+        ['开发者参考', '/developer/overview/'],
       ] },
     ],
   },
@@ -56,6 +58,28 @@ const menus = [
 ---
   <div class="home-nav">
     <a class="wordmark" href="/" aria-label="IPGW-Meta 首页"><img src="/logo.png" alt="" width="36" height="36" />IPGW-Meta</a>
+    <script is:inline data-cfasync="false">
+      // The compact button can paint before Astro's deferred module is ready.
+      // Hand off its actual open state, not a queued click, to avoid double toggles.
+      (() => {
+        const nav = document.currentScript.parentElement;
+        const early = new AbortController();
+        const options = { signal: early.signal };
+        const compact = matchMedia('(max-width: 960px)');
+        const close = () => nav.querySelector('#menu')?.setAttribute('aria-expanded', 'false');
+        document.addEventListener('click', event => {
+          const button = event.target.closest('#menu');
+          if (button && nav.contains(button) && compact.matches) {
+            button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+          } else if (!event.target.closest('#home-links') || event.target.closest('a')) close();
+        }, options);
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape') close();
+        }, options);
+        compact.addEventListener('change', close, options);
+        nav.addEventListener('ipgw:menu-ready', () => early.abort(), { once: true });
+      })();
+    </script>
     <button id="menu" type="button" aria-controls="home-links" aria-expanded="false" aria-label="菜单"><Menu size={21}/><X size={21}/></button>
     <nav aria-label="网站导航" id="home-links">
       {menus.map(({ id, label, title, action, columns }) => (
@@ -137,6 +161,7 @@ const menus = [
   const links = document.querySelector<HTMLElement>('.home-nav #home-links');
   if (links) {
     const menu = document.querySelector<HTMLButtonElement>('.home-nav #menu')!;
+    menu.closest('.home-nav')!.dispatchEvent(new Event('ipgw:menu-ready'));
     const compact = matchMedia('(max-width: 960px)');
     let active: HTMLButtonElement | undefined;
     let hoverTimer: number;

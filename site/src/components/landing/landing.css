@@ -163,12 +163,9 @@ html:has(.network-art iframe[data-rule-dialog="gutter"]) { scrollbar-gutter: sta
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes feature-in { from { opacity: 0; transform: translateY(14px); } }
-  @keyframes install-in { from { opacity: .25; } }
   .ipgw-landing .feature-visible { animation: feature-in .34s ease-out; }
   .ipgw-landing .faq details[open] p { animation: feature-in .18s ease-out; }
   .ipgw-landing .faq summary svg { transition: transform .18s; }
-  .ipgw-landing .installer :is(.install-info, .command code) { animation: install-in .18s ease-out; }
-  .ipgw-landing .installer :is(.products, .platforms) button { transition: color .18s, border-color .18s, background-color .18s; }
   html:has(.ipgw-landing) { scroll-behavior: smooth; }
   .ipgw-landing :is(.actions a,.release svg,.platform-link svg) { transition: transform .18s, background-color .18s; }
   .ipgw-landing .actions a:hover { transform: translateY(-2px); }

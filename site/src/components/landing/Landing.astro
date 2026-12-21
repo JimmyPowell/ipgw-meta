@@ -5,17 +5,15 @@ import Signal from './Signal.astro';
 import InstallStream from './InstallStream.astro';
 import MotionPreview from './MotionPreview.astro';
 import FeatureWave from './FeatureWave.astro';
-import { repository } from '../../releases';
 import './landing.css';
 
-const docs = repository + '/blob/main/docs/';
 const guides = [
   { icon: BookOpen, title: '第一次登录', href: '/guides/auth-methods/', text: '临时使用可以扫码。需要断线重连时，再添加账号配置并授权。' },
-  { icon: ShieldCheck, title: '登录成功的判断', href: docs + 'architecture/protocol-correctness.md#proto-login-001登录成功不变量', text: '网关确认登录后，客户端还会复查在线状态，核对账号是否与目标完全一致。' },
-  { icon: Code2, title: '接入 Go SDK', href: docs + 'reference/go-sdk.md', text: '在自己的 Go 项目中查询状态、管理在线设备，或用 CLI 的 JSON 输出对接脚本。' },
+  { icon: ShieldCheck, title: '登录成功的判断', href: '/guides/security/#登录成功的判断', text: '网关确认登录后，客户端还会复查在线状态，核对账号是否与目标完全一致。' },
+  { icon: Code2, title: '接入 Go SDK', href: '/developer/sdk/', text: '在自己的 Go 项目中查询状态、管理在线设备，或用 CLI 的 JSON 输出对接脚本。' },
 ];
 const faq = [
-  ['为什么开启代理后连不上校园网？', '先确认已接入校园网，再用 ipgw-meta doctor --probe 检查网络。若使用 TUN 或 Fake-IP，请对照指南检查校园网域名的直连和 DNS 设置。', docs + 'runbooks/tun-troubleshooting.md', '查看排查步骤'],
+  ['为什么开启代理后连不上校园网？', '先确认已接入校园网，再用 ipgw-meta doctor --probe 检查网络。若使用 TUN 或 Fake-IP，请对照指南检查校园网域名的直连和 DNS 设置。', '/guides/proxy/', '查看排查步骤'],
   ['手机可以用吗？', '可以用手机浏览器访问你部署的 WebUI。登录校园网的是运行服务的设备。远程访问前请配置管理鉴权和 HTTPS。', '/getting-started/web-docker/', '部署 WebUI'],
   ['可以用 IPGW Key 自动重连吗？', '桌面端和 WebUI 的自动重连规则需要授权使用 CAS 密码。命令行的前台保活也支持 IPGW Key。', '/guides/network-and-reconnect/', '了解重连规则'],
   ['流量和账单历史保存在什么地方？', '默认不开启持久保存和自动同步，两项可以按账号分别授权。保存后，历史文件位于运行客户端或 WebUI 服务的机器上，未加密，同一实例的管理员可查看。', '/guides/devices-and-billing/', '管理账单与历史'],

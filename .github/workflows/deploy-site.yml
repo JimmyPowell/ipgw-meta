@@ -3,6 +3,7 @@ name: Deploy site
 on:
   pull_request:
     paths:
+      - "docs/**"
       - "internal/webui/website.txt"
       - "site/**"
       - "web/**"
@@ -63,6 +64,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event_name == 'pull_request' && github.sha || 'refs/heads/main' }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -73,11 +75,12 @@ jobs:
             site/package-lock.json
       - name: Check release selection and site version declarations
         run: |
+          npm --prefix site run contracts:verify
           node --test site/scripts/sync-downloads.test.mjs
           node --input-type=module -e "
             import {readFileSync} from 'node:fs';
             import {productionTarget} from './site/scripts/sync-downloads.mjs';
-            productionTarget(readFileSync('web/src/demo/releases.ts','utf8'),readFileSync('site/src/content/docs/changelog.md','utf8'));"
+            productionTarget(readFileSync('web/src/demo/releases.ts','utf8'),readFileSync('site/src/content/docs/changelog/ui.md','utf8'));"
       - name: Recover the production manifest
         id: previous
         if: github.event_name != 'pull_request'
