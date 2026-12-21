@@ -38,6 +38,14 @@ ipgw-meta --json status
 
 `data` 和 `error` 只出现一个。按 `error.code` 分支，`message` 仅用于展示。`details` 可补充 `protocol_part`、`help_id` 或 `lock_reason`，允许将来增加字段。上例退出码 7，停止重试并通知用户。
 
+## 分发器帮助
+
+```bash
+ipgw help mode --json
+```
+
+`ipgw mode --help --json` 和 `ipgw mode -h --json` 返回相同的结果。成功时 `command` 是 `mode.help`，`data.command` 是 `mode`。要读取当前模式，用 `ipgw mode --json`，它的 `command` 是 `mode`。只有 `ipgw mode set` 会保存默认选择，成功时返回 `mode.set`。详见[入口与旧版兼容](/cli/legacy/)。
+
 ## 在脚本中判断
 
 ```bash

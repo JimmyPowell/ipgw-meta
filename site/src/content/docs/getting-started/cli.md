@@ -17,14 +17,14 @@ description: 安装命令行客户端，完成首次登录、网络诊断、前�
 
 Windows、Linux、macOS 都有 x64 和 ARM64 版本。在首页[下载与安装](/#install)选择「命令行 CLI」和目标平台。复制在线安装命令到目标设备的 PowerShell 或 Bash，确认来源后执行。命令会下载并运行所示版本的脚本，脚本按本机架构下载并校验归档。
 
-如需先检查脚本，请下载对应平台的安装脚本和同一版本的 `SHA256SUMS`。以下以 [v1.9.5](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.5) 为例，核对脚本后在下载目录运行，版本参数要与脚本一致。目标设备无法联网时，请同时下载归档并按[离线安装步骤](/faq/#无法访问-github-时如何离线安装)操作。
+如需先检查脚本，请下载对应平台的安装脚本和同一版本的 `SHA256SUMS`。以下以 [v1.9.6](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.6) 为例，核对脚本后在下载目录运行，版本参数要与脚本一致。目标设备无法联网时，请同时下载归档并按[离线安装步骤](/faq/#无法访问-github-时如何离线安装)操作。
 
 ### Windows PowerShell
 
 运行 `Get-FileHash -Algorithm SHA256 .\install.ps1` 核对脚本。默认安装到当前用户目录。
 
 ```powershell
-.\install.ps1 -Version v1.9.5
+.\install.ps1 -Version v1.9.6
 ```
 
 ### Linux 与 macOS
@@ -32,7 +32,7 @@ Windows、Linux、macOS 都有 x64 和 ARM64 版本。在首页[下载与安装]
 Linux 用 `sha256sum install.sh`，macOS 用 `shasum -a 256 install.sh` 核对脚本。以下命令安装到当前用户目录，请确认 `~/.local/bin` 已加入 `PATH`。
 
 ```bash
-bash ./install.sh --version v1.9.5 \
+bash ./install.sh --version v1.9.6 \
   --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
 ```
 
@@ -40,12 +40,12 @@ bash ./install.sh --version v1.9.5 \
 
 ### 升级后仍显示旧版本
 
-从 `v0.1.x` 升级请使用上面的安装脚本，然后重新打开终端。若 `ipgw -V` 仍显示旧版本，请检查终端优先找到的程序。
+从 `v0.1.x` 升级请使用上面的安装脚本。看到 `PATH shadowing detected` 时，终端会优先找到另一个 `ipgw`。脚本会列出实际路径和预期路径，并保留旧程序和配置。先核对这两个目录，再按你的安装位置调整顺序。
 
 - Windows 用 `Get-Command ipgw -All` 查看顺序。在用户 `Path` 中将新版 `%LOCALAPPDATA%\IPGW-Meta\bin` 移到旧版 `%USERPROFILE%\.ipgw\bin` 之前，保留 `.ipgw` 下的配置。
 - Linux 和 macOS 用 `command -v ipgw` 查看路径。按上面的个人目录安装时，可在 shell 启动文件中添加 `export PATH="$HOME/.local/bin:$PATH"`。
 
-重新打开终端，确认 `ipgw -V` 和 `ipgw-meta -V` 都显示目标版本。 两者版本一致后，如果 `ipgw` 的行为仍像旧版，请检查下面的[启动模式](#选哪个命令)。
+重新打开终端，确认 `ipgw -V` 和 `ipgw-meta -V` 都显示目标版本。两者版本一致后，如果 `ipgw` 的行为仍像旧版，请检查下面的[启动模式](#选哪个命令)。
 
 ## 试试彩色 Logo
 
@@ -61,7 +61,7 @@ bash ./install.sh --version v1.9.5 \
 | `ipgw-legacy` | 熟悉原版 `neucn/ipgw` 的用户，继续使用 `info`、`kick` 等旧命令 | 发起登录 |
 | `ipgw` | 想用更短的命令名，或需要继续兼容旧脚本的用户 | 按当前模式分发。全新安装默认走 `ipgw-meta` |
 
-运行 `ipgw mode` 查看当前模式和来源，`ipgw mode --help` 查看优先级。需要切换默认入口时，运行 `ipgw mode set meta` 或 `ipgw mode set legacy`。这些命令由 `ipgw` 分发器提供。
+运行 `ipgw help` 查看分发器命令，`ipgw help mode` 查看优先级，`ipgw mode` 查看当前模式和来源。需要切换默认入口时，运行 `ipgw mode set meta` 或 `ipgw mode set legacy`。使用旧脚本前请先核对[默认模式的影响](/cli/legacy/)。
 
 旧入口保留的 `-p` 参数会让密码暴露在终端历史或进程参数中，日常使用请选[凭据托管](/guides/auth-methods/)。
 

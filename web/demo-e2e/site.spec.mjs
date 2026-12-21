@@ -1768,10 +1768,23 @@ test.describe("offline terminal", () => {
   test("version, account help, profiles and network interfaces are available offline", async ({ page, site }) => {
     const run = await openCli(page, site);
     await run("ipgw-meta", "Username");
-    await run("ipgw-meta --version", "IPGW-Meta v1.9.5");
+    await run("ipgw-meta --version", "IPGW-Meta " + downloads.cli);
     await run("ipgw-meta account --help", /usage[\s\S]*bills[\s\S]*recharges/);
     await run("ipgw-meta profile list", "campus");
     await run("ipgw-meta network list", "10.10.24.108");
+  });
+
+  test("launcher help aliases are read-only and distinct from ipgw-meta commands", async ({ page, site }) => {
+    const run = await openCli(page, site);
+    await run("ipgw help", /ipgw help mode[\s\S]*ipgw mode set <meta\|legacy>/);
+    await run("ipgw help mode", /ipgw mode \[show\][\s\S]*IPGW_MODE/);
+    await run("ipgw mode -h", "launcher.yaml");
+    for (const command of ["ipgw help mode --json", "ipgw mode --help --output=json"]) {
+      await run(command, /"command":\s*"mode\.help"[\s\S]*"ok":\s*true[\s\S]*"command":\s*"mode"/);
+    }
+    await run("ipgw mode set legacy", "演示仅支持 ipgw help mode");
+    await run("ipgw-meta help mode --json", /"code":\s*"invalid_argument"/);
+    await run("ipgw status", "Username");
   });
 
   test("terminal billing and diagnostics use the offline samples", async ({ page, site }) => {

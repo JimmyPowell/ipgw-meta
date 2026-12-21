@@ -85,20 +85,20 @@ IPGW Key 可用于网关登录和 [CLI 前台保活](/guides/network-and-reconne
 
 **命令行客户端** 离线安装需要同版本的安装脚本、归档和校验清单。
 
-1. 在一台能访问 GitHub 的设备上，从首页[下载与安装](/#install)选择「命令行 CLI」，下载目标系统和架构对应的归档、安装器（Windows 的 `install.ps1`，Linux 或 macOS 的 `install.sh`）及 `SHA256SUMS`。以下以 [v1.9.5](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.5) 为例，版本参数应与下载的文件一致。
+1. 在一台能访问 GitHub 的设备上，从首页[下载与安装](/#install)选择「命令行 CLI」，下载目标系统和架构对应的归档、安装器（Windows 的 `install.ps1`，Linux 或 macOS 的 `install.sh`）及 `SHA256SUMS`。以下以 [v1.9.6](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.6) 为例，版本参数应与下载的文件一致。
 2. 把文件转到目标设备的私有本地目录。核对脚本的 SHA-256，再在安装器所在目录运行对应命令。把示例路径换成归档的本地绝对路径，把校验值换成 `SHA256SUMS` 中对应归档的 64 位十六进制值。
 
    **Windows PowerShell**
 
    ```powershell
-   .\install.ps1 -BundlePath 'C:\Downloads\ipgw-meta-windows-amd64.zip' -BundleSha256 '<归档的 SHA-256>' -Version v1.9.5
+   .\install.ps1 -BundlePath 'C:\Downloads\ipgw-meta-windows-amd64.zip' -BundleSha256 '<归档的 SHA-256>' -Version v1.9.6
    ```
 
    **Linux 示例，macOS 使用对应的 darwin 归档**
 
    ```bash
    bash ./install.sh --bundle '/home/user/downloads/ipgw-meta-linux-amd64.tar.gz' \
-     --bundle-sha256 '<归档的 SHA-256>' --version v1.9.5 \
+     --bundle-sha256 '<归档的 SHA-256>' --version v1.9.6 \
      --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
    ```
 
@@ -106,11 +106,13 @@ IPGW Key 可用于网关登录和 [CLI 前台保活](/guides/network-and-reconne
 
 ### 升级后为什么 `ipgw -V` 仍显示旧版本？
 
+安装脚本提示 `PATH shadowing detected` 时，新的程序已经装好，但终端仍可能优先找到旧入口。脚本会列出实际入口和预期入口，保留原来的程序和配置。
+
 重新打开终端，对比 `ipgw -V` 和 `ipgw-meta -V`。如果只有前者仍是旧版，Windows 用 `Get-Command ipgw -All`，Linux 或 macOS 用 `command -v ipgw` 检查实际运行的程序。按[升级后仍显示旧版本](/getting-started/cli/#升级后仍显示旧版本)调整 `PATH`，保留旧配置。`ipgw mode set` 只能选择启动模式，无法改变终端查找程序的顺序。
 
 ### ipgw、ipgw-meta、ipgw-legacy 三个命令怎么选？
 
-日常操作和新脚本优先用 `ipgw-meta`，直接运行会进行只读状态查询或显示帮助。要延续旧版 `info`、`kick` 等用法可选 `ipgw-legacy`，它在无参数时会尝试登录。想用短命令时用 `ipgw`，运行 `ipgw mode` 可确认它指向哪个入口，`ipgw mode --help` 可查看模式优先级。查看[三个 CLI 入口](/getting-started/cli/#选哪个命令)。
+日常操作和新脚本优先用 `ipgw-meta`，直接运行会进行只读状态查询或显示帮助。要延续旧版 `info`、`kick` 等用法可选 `ipgw-legacy`，它在无参数时会尝试登录。想用短命令时用 `ipgw`，运行 `ipgw mode` 可确认它指向哪个入口，`ipgw help mode` 或 `ipgw mode --help` 可查看模式优先级。查看[三个 CLI 入口](/getting-started/cli/#选哪个命令)。
 
 ### CLI 与桌面端、WebUI 怎么分别更新？
 
@@ -120,7 +122,7 @@ IPGW Key 可用于网关登录和 [CLI 前台保活](/guides/network-and-reconne
 | 桌面客户端、独立运行的 WebUI | `ui-v*` | 在「设置与安全」检查更新，手机端从「系统 → 关于」进入。支持原地更新且有新版本时可点「立即更新并重启」，其他安装方式请按原渠道升级。 |
 | Docker WebUI | `ui-v*` 对应的镜像标签 | 在 Compose 目录拉取新镜像并重建容器，见 [Docker 镜像升级步骤](/getting-started/web-docker/#更新-docker-镜像)。 |
 
-桌面端与 WebUI 只检查自身版本线。设置页同时显示界面版本和内置协议内核版本，例如 `ui-v0.2.2-beta` 对应内核 `v1.9.5`。应用内更新会一起替换当前程序及其内核。查看[更新概览](/changelog/)和 [CLI 自更新规范（ADR-0030）](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/architecture/decisions/ADR-0030-self-update-trust-and-atomic-apply.md)。
+桌面端与 WebUI 只检查自身版本线。设置页同时显示界面版本和内置协议内核版本，例如 `ui-v0.2.3-beta` 对应内核 `v1.9.6`。应用内更新会一起替换当前程序及其内核。查看[更新概览](/changelog/)和 [CLI 自更新规范（ADR-0030）](https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/architecture/decisions/ADR-0030-self-update-trust-and-atomic-apply.md)。
 
 仍在使用 `ui-v0.2.1-beta` 时，点击「IPGW-Meta 官网」会自动跳转到 [ipgw-meta.unbalancedcat.cn](https://ipgw-meta.unbalancedcat.cn/)。从 `ui-v0.2.2-beta` 起，客户端直接打开新地址。
 

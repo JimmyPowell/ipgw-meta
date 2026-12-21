@@ -51,7 +51,7 @@ ipgw-meta --bind-ip 10.10.24.18 network scan --scope bound
 
 ## 在终端里保活
 
-CLI `v1.9.5` 支持用 CAS 密码或 IPGW Key 在前台保活，只接受 `env` 或受限的 `file` 凭据来源。假设 `server` 是已配置 IPGW Key 的账号，运行以下命令。使用 CAS 密码时将 `key` 改成 `password`。
+CLI `v1.9.6` 支持用 CAS 密码或 IPGW Key 在前台保活，只接受 `env` 或受限的 `file` 凭据来源。假设 `server` 是已配置 IPGW Key 的账号，运行以下命令。使用 CAS 密码时将 `key` 改成 `password`。
 
 ```bash
 ipgw-meta keepalive run --profile server --method key

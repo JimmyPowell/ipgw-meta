@@ -64,7 +64,7 @@ export const TAB_COMPLETIONS = [...topics, "--version", "logout -a --yes", "sess
   ...["--style ", "--style=", "-s "].flatMap(flag => [...styles, "all"].map(value => "logo " + flag + value))];
 
 export interface Parsed {
-  command: CliReply["command"] | "version" | "update" | "clear" | "help" | "logo" | "unknown";
+  command: CliReply["command"] | "version" | "update" | "clear" | "help" | "mode.help" | "logo" | "unknown";
   json: boolean;
   request?: CliOptions;
   style?: LogoStyle;
@@ -117,7 +117,8 @@ export function previewInput(input: string) {
 
 export function parseCommand(input: string, jsonMode = false): Parsed {
   const tokens = input.trim().split(/ +/).filter(Boolean);
-  if (tokens[0] === "ipgw" || tokens[0] === "ipgw-meta") tokens.shift();
+  const launcher = tokens[0] === "ipgw";
+  if (launcher || tokens[0] === "ipgw-meta") tokens.shift();
   let json = jsonMode || tokens.includes("--json") || tokens.includes("--output=json") || /--output +json(?: |$)/.test(input);
   let topic: Topic | undefined;
   const bad = (error?: string, code = "invalid_argument"): Parsed => ({
@@ -147,6 +148,12 @@ export function parseCommand(input: string, jsonMode = false): Parsed {
           key === "--profile" ? "请使用演示名称，例如 campus、lab-nas 或 demo-1。" : "请从 network list 选择演示地址。");
       }
     } else args.push(token);
+  }
+  // Only preview the launcher's help. Never dispatch mode commands to the demo frame.
+  if (launcher && (args[0] === "mode" || (args[0] === "help" && args[1] === "mode"))) {
+    const action = tokens.join(" ").replace(/(?:^| )(?:--json|--output(?:=| )(?:json|human))(?= |$)/, "").trim();
+    if (["help mode", "mode -h", "mode --help"].includes(action)) return { command: "mode.help", json };
+    return bad("演示仅支持 ipgw help mode。请在本机终端查询或切换默认模式。");
   }
   if (args[0] === "help") { help = true; args.shift(); }
   if (help && !args.length) return { command: "help", json };

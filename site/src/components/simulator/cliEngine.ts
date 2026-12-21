@@ -133,6 +133,7 @@ const help = {
   "网络": "network list|scan  ·  doctor [--probe]  ·  keepalive run|systemd",
   "配置": "profile list|show|add|edit|default|remove|migrate|export|import",
   "维护": "--version  ·  update [--check]  ·  logo [--style pixel|shade|ascii|all]",
+  "分发器": "ipgw help mode  ·  ipgw mode [show]  ·  ipgw mode set <meta|legacy>（仅演示帮助）",
   "全局": "--profile NAME  ·  --bind-ip IPv4  ·  --config demo.yaml",
   "输出": "--json  ·  --output human|json  ·  clear",
   "帮助": "help <命令>  ·  Tab 补全  ·  ↑ ↓ 历史记录  ·  Ctrl+C 停止",
@@ -159,6 +160,11 @@ export function renderCommand(parsed: Parsed, reply?: Reply, error?: string): st
   } else if (command === "version") {
     data = { version: VERSION };
     output = "IPGW-Meta " + VERSION;
+  } else if (command === "mode.help") {
+    data = { command: "mode" };
+    output = "Usage:\n  ipgw mode [show] [--json]\n  ipgw mode set <meta|legacy> [--json]\n\n" +
+      "查看或持久化切换 ipgw 分发器默认启动的目标模式（meta 或 legacy）。\n" +
+      "模式优先级: --mode > IPGW_MODE > launcher.yaml > 安装默认值。";
   } else if (command === "help") {
     data = { mode: "meta", topic: parsed.topic };
     output = parsed.topic ? "ipgw-meta " + usage[parsed.topic] :

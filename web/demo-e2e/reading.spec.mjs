@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import downloads from "../../site/src/download-versions.json" with { type: "json" };
 
 const body = ".sl-markdown-content";
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
@@ -40,11 +41,11 @@ test("article find counts only reading text, spans code tokens, and keeps copyin
   await input.fill("跳转到「");
   await expect(count).toHaveText("无结果");
   await expect(button(bar, "下一处")).toBeDisabled();
-  await input.fill("-Version v1.9.5");
+  await input.fill("-Version " + downloads.cli);
   // Case-insensitive substring search also matches the Bash flag --version.
   await expect(count).toHaveText("1 / 2");
   const code = page.locator(".expressive-code").first();
-  expect((await code.locator("mark[data-current]").allTextContents()).join("")).toEqual("-Version v1.9.5");
+  expect((await code.locator("mark[data-current]").allTextContents()).join("")).toEqual("-Version " + downloads.cli);
   await button(code, "复制代码").click();
   expect(await page.evaluate(() => window.copiedExample)).toEqual(await code.locator(".copy button").getAttribute("data-code"));
   await input.fill("IPGW-meta login");
@@ -85,7 +86,7 @@ test("FAQ retains deep links, independent answers, same-anchor navigation and mo
   await expect(install).toHaveAttribute("aria-expanded", "true");
   await install.click();
   const { input, count } = await find(page);
-  await input.fill("-Version v1.9.5");
+  await input.fill("-Version " + downloads.cli);
   await expect(count).toHaveText("1 / 2");
   await expect(install).toHaveAttribute("aria-expanded", "true");
   const active = page.locator("pre mark[data-current]").first();
@@ -217,13 +218,19 @@ test("three changelog timelines preserve their section links and release history
   await expect(page.locator("#library [aria-current]")).toHaveText("更新概览");
   await expect(content.locator(".updates a")).toHaveCount(3);
   await content.locator(".updates a").first().click();
-  await expect(page).toHaveURL(/changelog\/ui\/#ui-v022-beta/);
-  await expect(content.locator("h3").first()).toHaveText("ui-v0.2.2-beta");
+  await expect(page).toHaveURL("/changelog/ui/#" + downloads.ui.replaceAll(".", ""));
+  await expect(content.locator("h3").first()).toHaveText(downloads.ui);
+  await expect(content.locator('a[href$="/releases/tag/' + downloads.ui + '"]')).toHaveCount(1);
   await expect(content.locator("#ui-v022-beta")).toHaveText("ui-v0.2.2-beta");
   await expect(content.locator('a[href$="/releases/tag/ui-v0.2.2-beta"]')).toHaveCount(1);
   await expect(content.locator('a[href$="/releases/tag/ui-v0.2.1-beta"]')).toHaveCount(1);
   await expect(content.locator("#ui-v021-beta")).toHaveText("ui-v0.2.1-beta");
   await expect(content.locator("#ui-v020-beta")).toHaveText("ui-v0.2.0-beta");
+  await page.goto("/changelog/");
+  await content.locator(".updates a").nth(1).click();
+  await expect(page).toHaveURL("/changelog/cli/#" + downloads.cli.replaceAll(".", ""));
+  await expect(content.locator("h3").first()).toHaveText(downloads.cli);
+  await expect(content.locator('a[href$="/releases/tag/' + downloads.cli + '"]')).toHaveCount(1);
   await page.goto("/changelog/#v195");
   await expect(page).toHaveURL(/changelog\/cli\/#v195/);
   await expect(content.locator("#v195")).toHaveText("v1.9.5");

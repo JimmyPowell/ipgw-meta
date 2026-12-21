@@ -25,14 +25,14 @@ Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。�
 
 在首页[下载与安装](/#install)选择目标平台，复制在线安装命令到对应的 PowerShell 或 Bash，确认来源后执行。命令会下载并运行所示版本的脚本，脚本会联网下载并校验安装包。
 
-如需先检查脚本，请下载对应系统的安装脚本和同版本的 `SHA256SUMS`。以下以 [ui-v0.2.2-beta](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.2-beta) 为例，在下载目录核对脚本的 SHA-256，匹配后再运行命令。使用其他版本时同步替换版本参数。[离线安装](/faq/#无法访问-github-时如何离线安装)请直接下载对应安装包。
+如需先检查脚本，请下载对应系统的安装脚本和同版本的 `SHA256SUMS`。以下以 [ui-v0.2.3-beta](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.3-beta) 为例，在下载目录核对脚本的 SHA-256，匹配后再运行命令。使用其他版本时同步替换版本参数。[离线安装](/faq/#无法访问-github-时如何离线安装)请直接下载对应安装包。
 
 #### Windows PowerShell
 
 运行 `Get-FileHash -Algorithm SHA256 .\install-ui.ps1` 核对脚本。通过脚本安装后，从「开始」菜单打开 **IPGW-Meta**。
 
 ```powershell
-.\install-ui.ps1 -Version ui-v0.2.2-beta
+.\install-ui.ps1 -Version ui-v0.2.3-beta
 ```
 
 #### Linux 与 macOS
@@ -40,7 +40,7 @@ Linux arm64 可使用[独立 WebUI 或 Docker](/getting-started/web-docker/)。�
 Linux x64 用 `sha256sum install-ui.sh`，搭载 Apple 芯片的 Mac 用 `shasum -a 256 install-ui.sh` 核对脚本。
 
 ```bash
-bash ./install-ui.sh --version ui-v0.2.2-beta
+bash ./install-ui.sh --version ui-v0.2.3-beta
 ```
 
 Debian / Ubuntu 默认优先通过 APT 安装 `.deb` 包及依赖，程序在 `/usr/bin/ipgw-gui`。没有 APT 时默认解压到 `~/.local/bin`。macOS 从 `~/Applications/IPGW-Meta.app` 打开。

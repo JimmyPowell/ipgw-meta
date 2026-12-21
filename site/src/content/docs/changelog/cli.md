@@ -5,6 +5,14 @@ description: 命令行工具与 Go SDK 的版本历史、升级说明和下载�
 
 ## 命令行 CLI 与 Go SDK
 
+### v1.9.6
+
+2026-12-21 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.6) · [命令行安装](/getting-started/cli/) · [Go SDK 参考](/developer/sdk/)
+
+- 安装脚本发现旧版 `ipgw` 在 `PATH` 中排在新版前面时，会显示两个入口的路径和[调整方法](/getting-started/cli/#升级后仍显示旧版本)，保留旧程序和配置。
+- 在现代和兼容模式下，`ipgw help` 和 `ipgw --help` 都会列出[查看和切换默认模式的命令](/cli/legacy/)。
+- 修复 `ipgw help mode` 被转发给子程序的问题。现在它和 `ipgw mode --help`、`ipgw mode -h` 一样，由分发器直接处理，支持 [JSON 输出](/developer/json/#分发器帮助)。
+
 ### v1.9.5
 
 2026-12-18 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.5) · [命令行安装](/getting-started/cli/) · [Go SDK 参考](/developer/sdk/)

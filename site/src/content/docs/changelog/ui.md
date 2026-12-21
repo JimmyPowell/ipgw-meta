@@ -5,6 +5,17 @@ description: 桌面客户端、独立 WebUI 与 Docker 的版本历史、升级�
 
 ## 桌面客户端与 WebUI
 
+### ui-v0.2.3-beta
+
+2026-12-21 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.3-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)
+
+- [手机 WebUI](/getting-started/web-docker/#在手机上切换页面) 换用液态玻璃底栏。按住拖动可预览选项，松手后切换分组。顶部标题更大，当前标题会自动滚动到可见位置。
+- 全屏浏览、从主屏幕启动或收起浏览器工具栏时，底栏会为系统手势留出空间。导航适配减少动态效果、降低透明度和高对比度设置。
+- 修复部分浏览器强制深色模式时浅色主题的文字和图标看不清的问题。
+- 修复连续打包时部分平台的独立 `ipgw-web` 误报源码有本地改动的问题。
+
+内置协议内核更新到 `v1.9.6`。升级时请保留原配置和数据目录。使用 Docker 时请[拉取新镜像并重建容器](/getting-started/web-docker/#更新-docker-镜像)。
+
 ### ui-v0.2.2-beta
 
 2026-12-20 · [发布说明与下载](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.2-beta) · [桌面安装](/getting-started/desktop-gui/) · [WebUI 与 Docker](/getting-started/web-docker/)

@@ -1,5 +1,5 @@
 {
-  "cli": "v1.9.5",
-  "ui": "ui-v0.2.2-beta",
-  "docker": "0.2.2-beta"
+  "cli": "v1.9.6",
+  "ui": "ui-v0.2.3-beta",
+  "docker": "0.2.3-beta"
 }

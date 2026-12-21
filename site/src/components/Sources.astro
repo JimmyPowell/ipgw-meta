@@ -7,8 +7,8 @@ const web = [ui,'reference/webui'];
 const headless = [cli,'runbooks/headless-auth'];
 const routes: Record<string, string[][]> = {
   'getting-started/desktop-gui': [[ui, 'operations/ui-install']],
-  'getting-started/web-docker': [[ui, 'dockerhub']],
-  'getting-started/cli': [[cli,'operations/offline-install']],
+  'getting-started/web-docker': [[ui, 'dockerhub'],web],
+  'getting-started/cli': [[cli,'operations/offline-install'],[cli,'reference/cli']],
   'getting-started/migration': [[cli,'operations/config-migration']],
   'guides/verify': [[ui,'operations/ui-install'],[cli,'operations/offline-install']],
   'guides/proxy': [[cli,'runbooks/tun-troubleshooting']],

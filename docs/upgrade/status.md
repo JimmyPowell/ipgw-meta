@@ -20,8 +20,10 @@
 | v1.9.5 CLI / SDK | 已发布 | 业务拒绝帮助编号、单次网关诊断、无凭据 Profile 迁移、前台保活和出口互斥。Windows 双向互斥已有指定构建的记录，Linux SSH 仍为 `live_unverified` |
 | ui-v0.2.0-beta 桌面 GUI 与无头 WebUI | 公开测试版范围 | 内置 `v1.9.5`，包括重连与恢复、网关凭据引导、全年热力图、缴费和结算图、流量对比、可选本机历史及自动同步。具体覆盖见[内部验证记录](internal-versions.md)。应用更新检查仅查询 UI 发布线 |
 | ui-v0.2.1-beta 与 ui-v0.2.2-beta | 已发布 | 日历修复与官网入口随 `ui-v0.2.1-beta` 提供。`ui-v0.2.2-beta` 改用[新官网](https://ipgw-meta.unbalancedcat.cn/)，内核沿用 `v1.9.5`。见[更新日志](../../site/src/content/docs/changelog/ui.md) |
-| v1.9.6 CLI / SDK | 版本范围 | 安装器提示优先命中的旧入口及新入口路径。两种模式的帮助均列出分发器命令，支持 [`ipgw help mode`](../reference/cli.md#分发模式与帮助)。公共 SDK 接口不变 |
-| ui-v0.2.3-beta | 公开测试版范围 | 内置 `v1.9.6`。移动 WebUI 支持[玻璃底栏拖动切换、标题滚动及安全区适配](../reference/webui.md#手机导航)。独立 WebUI 打包时逐个检查[构建信息](../operations/release.md#独立-webui-构建信息) |
+| v1.9.6 CLI / SDK | 已发布 [`v1.9.6`](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.6) | 安装器提示优先命中的旧入口及新入口路径。两种模式的帮助均列出分发器命令，支持 [`ipgw help mode`](../reference/cli.md#分发模式与帮助)。公共 SDK 接口不变 |
+| ui-v0.2.3-beta | 已发布 [`ui-v0.2.3-beta` 公开测试版](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.3-beta) | 内置 `v1.9.6`。移动 WebUI 支持[玻璃底栏拖动切换、标题滚动及安全区适配](../reference/webui.md#手机导航)。独立 WebUI 打包时逐个检查[构建信息](../operations/release.md#独立-webui-构建信息) |
+
+2026-12-21，两枚签名标签均指向 [`ec1eebd`](https://github.com/UnbalancedCat/ipgw-meta/commit/ec1eebdc4a4333076a35c553a90fccbac1254af0)。[CLI](https://github.com/UnbalancedCat/ipgw-meta/actions/runs/50819866442) 的六个归档和 [UI](https://github.com/UnbalancedCat/ipgw-meta/actions/runs/50820727342) 的八个程序包均通过校验。四个平台的独立 WebUI 均为 `vcs.modified=false`。GHCR 与 Docker Hub 的 [`0.2.3-beta` 镜像](https://github.com/UnbalancedCat/ipgw-meta/actions/runs/50820727505)在 Linux amd64 和 arm64 上均已核对分层摘要和内置版本。
 
 移动导航最初随[官网 26w52a 演示](../../site/src/content/docs/changelog/site.md#26w52a)提供。演示使用虚构数据。此次联合发版的校园网现网另行补验，[BL-036 与 BL-044](backlog.md#待办总览)的离线复查未复现原故障，两项继续跟踪。
 

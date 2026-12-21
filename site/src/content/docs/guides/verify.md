@@ -17,16 +17,16 @@ Linux 用 `sha256sum`，macOS 用 `shasum -a 256`，其后跟文件路径。找�
 
 ## GUI 与 WebUI
 
-从 [UI 发布页](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.2-beta)下载对应架构。先停止旧实例、备份数据，再解压到独立目录。Windows 桌面需要 WebView2，Debian 和 Ubuntu 可优先选 deb 以便处理依赖。启动后核对「设置与安全」里的版本。无界面服务请继续看[监听与访问](/guides/web-service/)。
+从 [UI 发布页](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/ui-v0.2.3-beta)下载对应架构。先停止旧实例、备份数据，再解压到独立目录。Windows 桌面需要 WebView2，Debian 和 Ubuntu 可优先选 deb 以便处理依赖。启动后核对「设置与安全」里的版本。无界面服务请继续看[监听与访问](/guides/web-service/)。
 
 ## CLI 离线安装
 
-把[同版脚本、归档和清单](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.5)放在目标设备同一目录。下面以 Linux x64 个人安装为例，在该目录执行。摘要由同名记录读取，安装器再核验归档。
+把[同版脚本、归档和清单](https://github.com/UnbalancedCat/ipgw-meta/releases/tag/v1.9.6)放在目标设备同一目录。下面以 Linux x64 个人安装为例，在该目录执行。摘要由同名记录读取，安装器再核验归档。
 
 ```bash
 archive=ipgw-meta-linux-amd64.tar.gz
 digest=$(awk -v f="$archive" '$2 == f || $2 == "*" f {print $1}' SHA256SUMS)
-bash ./install.sh --bundle "$PWD/$archive" --bundle-sha256 "$digest" --version v1.9.5 --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
+bash ./install.sh --bundle "$PWD/$archive" --bundle-sha256 "$digest" --version v1.9.6 --install-root "$HOME/.local/share/ipgw-meta" --bin-dir "$HOME/.local/bin"
 ```
 
 确认 `$HOME/.local/bin` 在 PATH 中。macOS 更换对应归档名并使用不经过符号链接的绝对路径。Windows x64 先核对摘要，再运行以下命令。
@@ -35,7 +35,7 @@ bash ./install.sh --bundle "$PWD/$archive" --bundle-sha256 "$digest" --version v
 $archive = 'ipgw-meta-windows-amd64.zip'
 $pattern = '^([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($archive) + '$'
 $digest = (Select-String -LiteralPath .\SHA256SUMS -Pattern $pattern).Matches.Groups[1].Value
-.\install.ps1 -BundlePath (Resolve-Path $archive).Path -BundleSha256 $digest -Version v1.9.5
+.\install.ps1 -BundlePath (Resolve-Path $archive).Path -BundleSha256 $digest -Version v1.9.6
 ```
 
 ## 旧版 Windows 恢复
