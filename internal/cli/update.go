@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"unicode"
 
 	ipgw "github.com/UnbalancedCat/ipgw-meta"
 	"github.com/UnbalancedCat/ipgw-meta/internal/updater"
@@ -92,7 +94,7 @@ func (r commandRuntime) runUpdate(ctx context.Context, args []string) int {
 
 	applied, err := client.Apply(ctx, check)
 	if err != nil {
-		return r.render.failure("update", mapUpdateError(err))
+		return r.updateFailure(err)
 	}
 
 	if r.render.mode == outputHuman {
@@ -158,7 +160,96 @@ func mapUpdateError(err error) error {
 		errors.Is(err, updater.ErrArchiveUnsafe),
 		errors.Is(err, updater.ErrSizeLimitExceeded):
 		return &ipgw.Error{Code: ipgw.CodeProtocolChanged, Message: err.Error(), Cause: err}
+	case errors.As(err, new(*updater.NotWritableError)), errors.Is(err, updater.ErrUnsafeLayout):
+		return &ipgw.Error{Code: ipgw.CodeConfig, Message: err.Error(), Cause: err}
+	case errors.Is(err, updater.ErrInstallFailed):
+		return &ipgw.Error{Code: ipgw.CodeInternal, Message: updater.ErrInstallFailed.Error(), Cause: err}
 	default:
 		return &ipgw.Error{Code: ipgw.CodeNetwork, Message: "update failed: " + err.Error(), Retryable: true, Cause: err}
 	}
+}
+
+// Values of error.details.update_reason.
+const (
+	updateNotWritable   = "not_writable"
+	updateUnsafeLayout  = "unsafe_layout"
+	updateInstallFailed = "install_failed"
+	updateVerification  = "verification_failed"
+)
+
+// updateFailure explains failures that need different handling. Installer
+// output and other causes may contain private paths and are never printed.
+func (r commandRuntime) updateFailure(err error) int {
+	mapped := mapUpdateError(err)
+	var details wireErrorDetails
+	var denied *updater.NotWritableError
+	switch {
+	case errors.As(err, &denied):
+		details.UpdateReason, details.UpdateTarget = updateNotWritable, string(denied.Target)
+	case errors.Is(err, updater.ErrUnsafeLayout):
+		details.UpdateReason = updateUnsafeLayout
+	case errors.Is(err, updater.ErrInstallFailed):
+		details.UpdateReason = updateInstallFailed
+	case ipgw.CodeOf(mapped) == ipgw.CodeProtocolChanged:
+		details.UpdateReason = updateVerification
+	}
+	exit := r.render.failureWithDetails("update", mapped, details)
+	if r.render.mode == outputHuman {
+		for _, line := range updateAdvice(details.UpdateReason, denied) {
+			_, _ = fmt.Fprintln(r.render.err, line)
+		}
+	}
+	return exit
+}
+
+func updateAdvice(reason string, denied *updater.NotWritableError) []string {
+	const manual = "https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/operations/offline-install.md"
+	switch reason {
+	case updateNotWritable:
+		place := map[updater.UpdateTarget]string{
+			updater.TargetInstallRoot: "安装目录",
+			updater.TargetBinDir:      "命令入口目录",
+		}[denied.Target]
+		if place == "" {
+			place = "程序所在目录"
+		}
+		lines := []string{"当前用户无法写入" + place + " " + shellQuote(denied.Dir) + "，更新需要该目录的写入权限。已安装的版本未改动。"}
+		switch {
+		case denied.SystemOwned:
+			lines = append(lines, "这是系统级安装。请由管理员执行以下命令，保留原安装路径：", "  sudo "+shellQuote(denied.Command)+" update")
+		case runtime.GOOS == "windows":
+			lines = append(lines, "请核对该目录的权限。若由管理员安装，请在管理员 PowerShell 中重新运行更新。")
+		default:
+			lines = append(lines, "请核对该目录的属主和权限，或由安装时使用的用户执行更新。")
+		}
+		return lines
+	case updateUnsafeLayout:
+		return []string{"无法确认当前安装的目录归属，更新未执行。请使用原来的目录参数运行官方安装器。", "参考 " + manual}
+	case updateInstallFailed:
+		return []string{"更新在本机安装阶段失败，与网络无关。请检查磁盘空间和安装目录，或用官方安装器离线安装查看具体原因。", "参考 " + manual}
+	case updateVerification:
+		return []string{"发布文件不完整或未通过校验，更新未执行。请稍后重试，反复出现时到项目 Issues 反馈。"}
+	}
+	return nil
+}
+
+// shellQuote keeps ordinary paths readable. Other paths can be pasted into a
+// POSIX shell, and control characters cannot affect the terminal.
+func shellQuote(path string) string {
+	plain := strings.IndexFunc(path, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(`/\:._-+@`, r)
+	}) < 0
+	if plain && (runtime.GOOS == "windows" || !strings.Contains(path, `\`)) {
+		return path
+	}
+	path = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, path)
+	if runtime.GOOS == "windows" {
+		return `"` + path + `"`
+	}
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }

@@ -11,6 +11,7 @@ import (
 
 	ipgw "github.com/UnbalancedCat/ipgw-meta"
 	"github.com/UnbalancedCat/ipgw-meta/internal/config"
+	"github.com/UnbalancedCat/ipgw-meta/internal/updater"
 )
 
 type renderer struct {
@@ -60,6 +61,8 @@ type wireError struct {
 
 type wireErrorDetails struct {
 	LockReason   string                  `json:"lock_reason,omitempty"`
+	UpdateReason string                  `json:"update_reason,omitempty"`
+	UpdateTarget string                  `json:"update_target,omitempty"`
 	Interaction  *wireInteractionDetails `json:"interaction,omitempty"`
 	ProtocolPart string                  `json:"protocol_part,omitempty"`
 	HelpID       string                  `json:"help_id,omitempty"`
@@ -245,6 +248,9 @@ func (r renderer) failureWithDetails(command string, err error, supplied wireErr
 	if command == "keepalive.run" && code == "config" {
 		details.LockReason = supplied.LockReason
 	}
+	if command == "update" {
+		details.UpdateReason, details.UpdateTarget = supplied.UpdateReason, supplied.UpdateTarget
+	}
 	if code == string(ipgw.CodeConfig) && supplied.Migration != nil {
 		details.Migration = supplied.Migration
 	}
@@ -269,6 +275,9 @@ func (r renderer) failureWithDetails(command string, err error, supplied wireErr
 			return 1
 		}
 	} else {
+		if specific := updateErrorMessages[details.UpdateReason]; specific != "" {
+			message = specific
+		}
 		_, _ = fmt.Fprintf(r.err, "Error: %s\n", message)
 		if command == "keepalive.run" && code == string(ipgw.CodeAuthentication) {
 			fmt.Fprintln(r.err, "保活已退出。"+keepaliveAdvice(details.HelpID)+"处理后请重新启动保活。")
@@ -307,9 +316,18 @@ func (r renderer) failureWithDetails(command string, err error, supplied wireErr
 	return exitCode(err)
 }
 
+// updateErrorMessages replaces the generic text of the shared error codes in
+// human output. JSON keeps the fixed message of each code.
+var updateErrorMessages = map[string]string{
+	updateNotWritable:   "installation directory is not writable",
+	updateUnsafeLayout:  "installation layout could not be confirmed",
+	updateInstallFailed: "update could not be installed",
+	updateVerification:  "update verification failed",
+}
+
 func needsProfileHint(command string, err error) bool {
 	switch command {
-	case "profile.import", "profile.export", "keepalive.run", "keepalive.systemd":
+	case "update", "profile.import", "profile.export", "keepalive.run", "keepalive.systemd":
 		return false
 	}
 	return strings.Contains(strings.ToLower(err.Error()), "profile")
@@ -472,6 +490,7 @@ func safeWireMessage(code string) string {
 
 func sanitizeWireDetails(code string, details wireErrorDetails) wireErrorDetails {
 	var clean wireErrorDetails
+	clean.UpdateReason, clean.UpdateTarget = sanitizeUpdateDetails(ipgw.ErrorCode(code), details)
 	switch ipgw.ErrorCode(code) {
 	case ipgw.CodeInteractionRequired:
 		clean.Interaction = sanitizeInteraction(details.Interaction)
@@ -498,6 +517,22 @@ func sanitizeWireDetails(code string, details wireErrorDetails) wireErrorDetails
 		clean.Doctor = sanitizeWireDoctor(details.Doctor)
 	}
 	return clean
+}
+
+func sanitizeUpdateDetails(code ipgw.ErrorCode, details wireErrorDetails) (reason, target string) {
+	switch {
+	case code == ipgw.CodeConfig && details.UpdateReason == updateNotWritable:
+		switch updater.UpdateTarget(details.UpdateTarget) {
+		case updater.TargetInstallRoot, updater.TargetBinDir, updater.TargetProgramDir:
+			target = details.UpdateTarget
+		}
+	case code == ipgw.CodeConfig && details.UpdateReason == updateUnsafeLayout,
+		code == ipgw.CodeInternal && details.UpdateReason == updateInstallFailed,
+		code == ipgw.CodeProtocolChanged && details.UpdateReason == updateVerification:
+	default:
+		return "", ""
+	}
+	return details.UpdateReason, target
 }
 
 func sanitizeWireLogoutAll(value *wireLogoutAllResult) *wireLogoutAllResult {

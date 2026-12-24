@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -149,4 +152,82 @@ func TestUpdateCommandModesAndGuards(t *testing.T) {
 			t.Fatalf("exit=%d checks=%d stdout=%q", exit, up.checks, stdout.String())
 		}
 	})
+}
+
+func TestUpdateFailuresAreDistinct(t *testing.T) {
+	const private = "/srv/private user/ipgw"
+	denied := func(target updater.UpdateTarget, system bool) error {
+		return &updater.NotWritableError{Target: target, Dir: private, Command: private + "/ipgw-meta", SystemOwned: system}
+	}
+	for _, tc := range []struct {
+		name            string
+		err             error
+		exit            int
+		code            string
+		retryable       bool
+		reason, target  any
+		human, notHuman string
+	}{
+		{"system install root", denied(updater.TargetInstallRoot, true), 2, "config", false, "not_writable", "install_root",
+			"  sudo '" + private + "/ipgw-meta' update\n", "network"},
+		{"user command directory", denied(updater.TargetBinDir, false), 2, "config", false, "not_writable", "bin_dir",
+			"命令入口目录 '" + private + "'", "sudo"},
+		{"standalone", fmt.Errorf("wrapped: %w", denied(updater.TargetProgramDir, false)), 2, "config", false, "not_writable", "program_dir",
+			"程序所在目录", "network"},
+		{"layout", fmt.Errorf("%w: %s", updater.ErrUnsafeLayout, private), 2, "config", false, "unsafe_layout", nil,
+			"官方安装器", private},
+		{"installer", errors.Join(updater.ErrInstallFailed, errors.New(private)), 1, "internal", false, "install_failed", nil,
+			"与网络无关", private},
+		{"verification", updater.ErrChecksumMismatch, 6, "protocol_changed", false, "verification_failed", nil,
+			"未通过校验", "gateway"},
+		{"network", errors.New("dial tcp: " + private), 3, "network", true, nil, nil,
+			"Error: network request failed", private},
+		{"canceled", context.Canceled, 130, "network", false, nil, nil,
+			"operation canceled", "校验"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := func(args ...string) (int, string, string) {
+				up := &stubUpdater{checkRes: updater.CheckResult{UpdateAvailable: true}, applyErr: tc.err}
+				var stdout, stderr bytes.Buffer
+				exit := Execute(context.Background(), Options{
+					Mode: ModeMeta, Args: append([]string{"update", "-y"}, args...), Updater: up,
+					NewGateway: func(config.Paths) Gateway { return &recordingGateway{} },
+					Out:        &stdout, Err: &stderr,
+				})
+				return exit, stdout.String(), stderr.String()
+			}
+			exit, stdout, stderr := run("--json")
+			env := decodeSingleEnvelope(t, []byte(stdout))
+			wired := env["error"].(map[string]any)
+			details := wired["details"].(map[string]any)
+			if exit != tc.exit || wired["code"] != tc.code || wired["retryable"] != tc.retryable ||
+				details["update_reason"] != tc.reason || details["update_target"] != tc.target {
+				t.Fatalf("exit=%d envelope=%s", exit, stdout)
+			}
+			if strings.Contains(stdout+stderr, "private") {
+				t.Fatalf("JSON mode exposed a local path: %s %s", stdout, stderr)
+			}
+			exit, _, stderr = run()
+			if exit != tc.exit || !strings.Contains(stderr, tc.human) || strings.Contains(stderr, tc.notHuman) {
+				t.Fatalf("exit=%d stderr=%s", exit, stderr)
+			}
+		})
+	}
+}
+
+func TestShellQuoteKeepsPathsSafeToPaste(t *testing.T) {
+	for in, want := range map[string]string{
+		"/usr/local/bin/ipgw-meta": "/usr/local/bin/ipgw-meta",
+		"/srv/校园网/bin":             "/srv/校园网/bin",
+		"/srv/a b/$(id)":           "'/srv/a b/$(id)'",
+		"/srv/it's":                `'/srv/it'\''s'`,
+		"/srv/\x1b[2J":             "'/srv/\ufffd[2J'",
+	} {
+		if runtime.GOOS == "windows" {
+			t.Skip("POSIX shell quoting")
+		}
+		if got := shellQuote(in); got != want {
+			t.Errorf("shellQuote(%q) = %q, want %q", in, got, want)
+		}
+	}
 }

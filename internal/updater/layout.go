@@ -215,7 +215,7 @@ func (c *Client) detectInstallerLayout(rawExe, resolvedExe, platform string) (*i
 }
 
 func layoutError(reason string) error {
-	return fmt.Errorf("refusing CLI self-update: %s", reason)
+	return fmt.Errorf("%w: %s", ErrUnsafeLayout, reason)
 }
 
 func hasLayoutEntry(dir, name string) bool {

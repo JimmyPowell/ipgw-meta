@@ -237,7 +237,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 		_, _ = fmt.Fprintln(w, "\n通过 HTTPS 从 GitHub Releases 检查并安全原子更新三入口（SHA-256 与 manifest 校验，失败自动回滚）。")
 		renderHelpSection(w, p, "Flags:", []helpEntry{
 			{Left: "--check", Right: "仅检查是否有新版本，不下载、不修改本地文件"},
-			{Left: "-y, --yes", Right: "跳过交互确认直接执行更新（非 TTY 或 --json 必填）"},
+			{Left: "-y, --yes", Right: "仅跳过交互确认，不会获取额外权限（非 TTY 或 --json 必填）"},
 			{Left: "-h, --help", Right: "显示本帮助信息"},
 		})
 		renderHelpSection(w, p, "Examples:", []helpEntry{
@@ -245,6 +245,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 			{Left: "ipgw-meta update", Right: "交互确认并原子更新"},
 			{Left: "ipgw-meta update -y --json", Right: "无人值守更新并以 JSON 输出结果"},
 		})
+		_, _ = fmt.Fprintln(w, "\n下载前会检查安装目录和命令入口目录的写入权限。系统级安装请由管理员用 sudo 运行同一入口，以保留原路径。")
 		return
 	}
 
@@ -330,7 +331,7 @@ func (r commandRuntime) printLegacyCommandHelp(topic string) {
 		return
 	case "update":
 		_, _ = fmt.Fprintf(w, "%s\n  ipgw-legacy update [--check] [-y|--yes]\n", p.bold("Usage:"))
-		_, _ = fmt.Fprintln(w, "\n复用 ipgw-meta 安全自更新通道检查或原子更新三入口（SHA-256 校验与失败回滚）。")
+		_, _ = fmt.Fprintln(w, "\n复用 ipgw-meta 安全自更新通道检查或原子更新三入口（SHA-256 校验与失败回滚）。-y 仅跳过确认，系统级安装仍需管理员权限。")
 		return
 	}
 
