@@ -46,8 +46,9 @@ func (r commandRuntime) runUpdate(ctx context.Context, args []string) int {
 			progress = r.render.err
 		}
 		client = updater.New(updater.Options{
-			CurrentVersion: r.version,
-			Progress:       progress,
+			CurrentVersion:  r.version,
+			Progress:        progress,
+			ProgressColumns: func() int { return deviceColumns(r.render.err) },
 		})
 	}
 

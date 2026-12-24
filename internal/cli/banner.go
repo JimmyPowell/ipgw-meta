@@ -79,12 +79,21 @@ func terminalColumns(out io.Writer) int {
 	if cols, err := strconv.Atoi(os.Getenv("COLUMNS")); err == nil && cols > 0 {
 		return cols
 	}
-	if f, ok := out.(*os.File); ok {
+	if w := deviceColumns(out); w > 0 {
+		return w
+	}
+	return 100
+}
+
+// deviceColumns asks the terminal itself, so it follows window resizes. It
+// returns 0 when out is not a terminal or does not report a width.
+func deviceColumns(out io.Writer) int {
+	if f, ok := out.(*os.File); ok && f != nil {
 		if w, _, err := term.GetSize(int(f.Fd())); err == nil && w > 0 {
 			return w
 		}
 	}
-	return 100
+	return 0
 }
 
 func rainbowColorAt(pos, total int) rgbColor {

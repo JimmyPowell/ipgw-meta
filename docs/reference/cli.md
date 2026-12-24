@@ -135,6 +135,8 @@ ipgw-meta
 
 配色启用且 stdout 也连接终端时，顶层 `ipgw-meta` 帮助、`doctor` 报告和 `update` 结果会在正文前自动显示随机样式的彩虹横幅。宽度依次取正整数 `COLUMNS`、stdout 的终端宽度、100 列。每种样式按宽度选择图标与字标并排、仅字标与版本行，或单行版本标题。
 
+`update` 的下载进度只在交互终端写入 stderr，并始终占一行。每次刷新按 stderr 终端的当前宽度选择内容，窄窗口依次省略文件名、下载量和进度条，过窄时不显示进度。终端未报告宽度时按 80 列处理。下载失败或取消时保留最后的进度，错误信息另起一行。
+
 `ipgw-meta logo [-s|--style pixel|shade|ascii|all]` 单独显示横幅。省略样式时随机选择 `pixel`、`shade` 或 `ascii`，`all` 依次显示三种样式。显式调用 `logo` 时按人类模式的配色条件渲染，配色禁用时 stdout 只输出一行纯文本 `IPGW-Meta VERSION`。JSON 模式返回所选样式与可用样式列表。[`logo` JSON 字段](json-cli.md#json-error-001错误对象)
 
 ## CLI-EXIT-001：稳定退出码
