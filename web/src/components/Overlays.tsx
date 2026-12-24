@@ -48,7 +48,8 @@ export function Sheet({
             <X size={17} />
           </Button>
         </div>
-        <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-1">{children}</div>
+        {/* flex-1 has a 0% basis, which collapses the body in WebKit when the dialog height is auto. */}
+        <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-auto">{children}</div>
         <div ref={setHost} />
       </DialogHost.Provider>
     </dialog>,

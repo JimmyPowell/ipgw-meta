@@ -64,6 +64,14 @@ cd ..
 go test -count=1 -v -run '^TestEmbeddedFrontendModules$' ./internal/webui
 ```
 
+Linux 桌面端使用 WebKitGTK，macOS 使用 WKWebView。弹窗等布局改动另用 WebKit 复核，首次运行先执行 `npx playwright install --with-deps webkit`。
+
+```sh
+cd web
+npm run build
+IPGW_TEST_BROWSER=webkit npx playwright test sheet-layout.spec.mjs
+```
+
 浏览器命令会重新构建。Playwright 用隔离的浏览器上下文加载生产文件，拦截请求并提供合成数据。Go 测试另外核对内嵌首页、托盘、模块引用和响应类型。若 Go 测试跳过，请检查构建目录。
 
 ## 3. 选择测试机平台
