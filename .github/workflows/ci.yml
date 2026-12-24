@@ -77,6 +77,9 @@ jobs:
           cache: true
       - name: Run tests
         run: go test ./...
+      - name: Test client restart in the UI installer
+        if: runner.os != 'Windows'
+        run: bash scripts/test-install-ui.sh
 
   race:
     name: Race detector

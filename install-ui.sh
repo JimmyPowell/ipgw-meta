@@ -14,6 +14,7 @@ APP_DIR="${IPGW_UI_APP_DIR:-$HOME/Applications}"
 UNINSTALL=0
 PURGE_UI_DATA=0
 INSTALLED_BIN=0
+LAUNCH="auto"
 
 usage() {
   cat <<'EOF'
@@ -21,7 +22,7 @@ IPGW-Meta GUI / WebUI Installer & Uninstaller (macOS & Linux)
 
 Usage:
   install-ui.sh [--component gui|web|all] [--version ui-vX.Y.Z[-beta.N]]
-                [--bin-dir DIR] [--app-dir DIR]
+                [--bin-dir DIR] [--app-dir DIR] [--launch|--no-launch]
   install-ui.sh --uninstall [--component gui|web|all] [--purge-ui-data]
 
 Options:
@@ -29,6 +30,9 @@ Options:
   --version        UI release tag (e.g. ui-v0.1.0-beta.3); defaults to latest ui-v* release
   --bin-dir        Directory for executables (default: ~/.local/bin)
   --app-dir        macOS Applications directory for IPGW-Meta.app (default: ~/Applications)
+  --launch         Open the desktop client after installing, even if it was not running
+  --no-launch      Never start or restart the desktop client
+                   (default: restart it only if it was running in this desktop session)
   --uninstall      Uninstall installed GUI/WebUI binaries, shortcuts, and autostart entries
   --purge-ui-data  With --uninstall: also remove webui-state.json & logs (preserves config.yaml & keyring)
   --help           Show this help message
@@ -64,6 +68,14 @@ while (($# > 0)); do
       require_arg "$@"
       APP_DIR="$2"
       shift 2
+      ;;
+    --launch)
+      LAUNCH="always"
+      shift
+      ;;
+    --no-launch)
+      LAUNCH="never"
+      shift
       ;;
     --uninstall)
       UNINSTALL=1
@@ -239,6 +251,214 @@ download_and_verify() {
   echo "Verified SHA256 for ${archive}."
 }
 
+# State of the desktop client before the update. The old client keeps running
+# until the new version is in place, so a failed or canceled update leaves it usable.
+GUI_PIDS=()
+GUI_ENV=()
+GUI_ARGS=()
+GUI_WINDOW="--show"
+GUI_DIR="$HOME"
+
+is_gui_process() {
+  if [[ "$GOOS" == "darwin" ]]; then
+    [[ "$(ps -o comm= -p "$1" 2>/dev/null)" == */ipgw-gui ]]
+  else
+    [[ "$(cat "/proc/$1/comm" 2>/dev/null)" == "ipgw-gui" ]]
+  fi
+}
+
+# Read one variable from the environment of the running client.
+gui_env_value() {
+  local entry
+  for entry in ${GUI_ENV[@]+"${GUI_ENV[@]}"}; do
+    if [[ "$entry" == "$1="* ]]; then
+      printf '%s' "${entry#*=}"
+      return
+    fi
+  done
+}
+
+# Tray-only clients have no managed window. Only X11 can answer this. Otherwise
+# assume the window was open, because the user is running the update by hand.
+gui_window_open() {
+  local pid="$1" display clients id
+  display="$(gui_env_value DISPLAY)"
+  if [[ -z "$display" || -n "$(gui_env_value WAYLAND_DISPLAY)" ]] || ! command -v xprop >/dev/null 2>&1; then
+    return 0
+  fi
+  clients="$(xprop -display "$display" -root _NET_CLIENT_LIST 2>/dev/null || true)"
+  if [[ "$clients" != "_NET_CLIENT_LIST(WINDOW)"* ]]; then
+    return 0
+  fi
+  for id in $(printf '%s\n' "$clients" | grep -Eo '0x[0-9a-fA-F]+' || true); do
+    if [[ "$(xprop -display "$display" -id "$id" _NET_WM_PID 2>/dev/null || true)" == *" = $pid" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Remember clients of this user that run from one of the given paths. Other
+# users and copies in other directories are left alone.
+remember_running_gui() {
+  local pid path target entry skip=0
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    return 0
+  fi
+  for pid in $(pgrep -u "$(id -u)" -x ipgw-gui 2>/dev/null || true); do
+    if [[ "$GOOS" == "darwin" ]]; then
+      path="$(ps -o comm= -p "$pid" 2>/dev/null || true)"
+    else
+      path="$(readlink "/proc/$pid/exe" 2>/dev/null || true)"
+      path="${path% (deleted)}"
+    fi
+    for target in "$@"; do
+      if [[ "$GOOS" == "linux" ]]; then
+        target="$(readlink -f "$target" 2>/dev/null || printf '%s' "$target")"
+      fi
+      if [[ -n "$path" && "$path" == "$target" ]]; then
+        GUI_PIDS+=("$pid")
+        break
+      fi
+    done
+  done
+  if ((${#GUI_PIDS[@]} == 0)) || [[ "$GOOS" != "linux" ]]; then
+    return 0
+  fi
+
+  # Reuse the client's own environment, directory and options, not the terminal's.
+  pid="${GUI_PIDS[0]}"
+  GUI_DIR="$(readlink "/proc/$pid/cwd" 2>/dev/null || printf '%s' "$HOME")"
+  while IFS= read -r -d '' entry; do
+    GUI_ENV+=("$entry")
+  done < <(cat "/proc/$pid/environ" 2>/dev/null || true)
+  while IFS= read -r -d '' entry; do
+    case "$skip:$entry" in
+      1:*) skip=0 ;;
+      0:-show|0:--show|0:-show=*|0:--show=*|0:-minimized|0:--minimized|0:-minimized=*|0:--minimized=*) ;;
+      0:-wait-pid|0:--wait-pid) skip=1 ;;
+      0:-wait-pid=*|0:--wait-pid=*) ;;
+      *) GUI_ARGS+=("$entry") ;;
+    esac
+  done < <(tail -z -n +2 "/proc/$pid/cmdline" 2>/dev/null || true)
+  if ! gui_window_open "$pid"; then
+    GUI_WINDOW="--minimized"
+  fi
+}
+
+# The client may run on the desktop while this script runs over SSH.
+in_gui_session() {
+  local name value
+  if [[ "$GOOS" == "darwin" ]]; then
+    [[ -z "${SSH_CONNECTION:-}" ]]
+    return
+  fi
+  for name in WAYLAND_DISPLAY DISPLAY; do
+    value="${!name:-}"
+    if [[ -n "$value" ]] && { ((${#GUI_ENV[@]} == 0)) || [[ "$value" == "$(gui_env_value "$name")" ]]; }; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Switch to the client's environment. Exporting keeps the values out of the
+# command line, which other users can read.
+use_gui_env() {
+  local entry
+  if ((${#GUI_ENV[@]} == 0)); then
+    return 0
+  fi
+  for entry in $(compgen -e); do
+    unset "$entry" 2>/dev/null || true
+  done
+  for entry in "${GUI_ENV[@]}"; do
+    # Startup tokens belong to the previous launch.
+    case "$entry" in DESKTOP_STARTUP_ID=*|XDG_ACTIVATION_TOKEN=*) continue ;; esac
+    if [[ "${entry%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+      export "${entry?}" 2>/dev/null || true
+    fi
+  done
+}
+
+start_gui() {
+  local program="$1" help_text attempt
+  local command=("$program")
+  if [[ "$GOOS" == "darwin" ]]; then
+    open -n "$program" --args "$GUI_WINDOW"
+    return
+  fi
+  # Older releases selected with --version may not know these options.
+  help_text="$("$program" --help 2>&1 || true)"
+  if [[ "$help_text" == *"-${GUI_WINDOW#--}"* ]]; then
+    command+=("$GUI_WINDOW")
+  fi
+  command+=(${GUI_ARGS[@]+"${GUI_ARGS[@]}"})
+  # A new session keeps the client running after the terminal closes.
+  if command -v setsid >/dev/null 2>&1; then
+    command=("$(command -v setsid)" "${command[@]}")
+  fi
+  command=("$(command -v nohup)" "${command[@]}")
+  (use_gui_env && { cd "$GUI_DIR" || cd "$HOME"; } && exec "${command[@]}") </dev/null >/dev/null 2>&1 &
+  local child=$!
+  for ((attempt = 0; attempt < 15; attempt++)); do
+    sleep 0.2
+    kill -0 "$child" 2>/dev/null || return 1
+  done
+}
+
+# Replace the remembered client with the installed version. Problems here do
+# not undo a completed installation, so they are reported without failing.
+restart_gui() {
+  local program="$1" pid attempt
+  local running=()
+  for pid in ${GUI_PIDS[@]+"${GUI_PIDS[@]}"}; do
+    if is_gui_process "$pid"; then
+      running+=("$pid")
+    fi
+  done
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    if [[ "$LAUNCH" == "always" ]] || pgrep -x ipgw-gui >/dev/null 2>&1; then
+      echo "The desktop client is not started as root. Open or restart it as the desktop user to use ${VERSION}."
+    fi
+    return 0
+  fi
+  if ((${#running[@]} == 0)) && [[ "$LAUNCH" != "always" ]]; then
+    return 0
+  fi
+  if [[ "$LAUNCH" == "never" ]] || { [[ "$LAUNCH" == "auto" ]] && ! in_gui_session; }; then
+    echo "IPGW-Meta is still running the previous version. Quit and reopen it on the desktop to use ${VERSION}."
+    return 0
+  fi
+  if ((${#running[@]} == 0)) && ! in_gui_session; then
+    echo "No desktop session found, so IPGW-Meta was not started. Open it from the desktop."
+    return 0
+  fi
+
+  if ((${#running[@]} > 0)); then
+    echo "Restarting IPGW-Meta..."
+    kill -TERM "${running[@]}" 2>/dev/null || true
+    for ((attempt = 0; attempt < 50; attempt++)); do
+      pid=""
+      for pid in "${running[@]}"; do
+        if is_gui_process "$pid"; then break; fi
+        pid=""
+      done
+      if [[ -z "$pid" ]]; then break; fi
+      sleep 0.2
+    done
+    if [[ -n "$pid" ]]; then
+      echo "The previous version has not exited. Quit it from the tray menu, then reopen IPGW-Meta." >&2
+      return 0
+    fi
+  fi
+  if start_gui "$program"; then
+    echo "Started IPGW-Meta ${VERSION}."
+  else
+    echo "IPGW-Meta was installed but could not be started. Open it from the application menu." >&2
+  fi
+}
+
 install_gui() {
   if [[ "$GOOS" == "darwin" ]]; then
     if [[ "$GOARCH" != "arm64" ]]; then
@@ -250,8 +470,8 @@ install_gui() {
       exit 2
     fi
     local archive="ipgw-gui-darwin-arm64.zip"
+    remember_running_gui "${APP_DIR}/IPGW-Meta.app/Contents/MacOS/ipgw-gui"
     download_and_verify "$archive"
-    pkill -x ipgw-gui >/dev/null 2>&1 || true
     mkdir -p "$TMP_DIR/gui" "$APP_DIR"
     unzip -qo "${TMP_DIR}/${archive}" -d "$TMP_DIR/gui"
     rm -rf "${APP_DIR}/IPGW-Meta.app"
@@ -261,6 +481,7 @@ install_gui() {
     fi
     echo "Installed IPGW-Meta.app to ${APP_DIR}/IPGW-Meta.app"
     echo "Launch with: open \"${APP_DIR}/IPGW-Meta.app\""
+    restart_gui "${APP_DIR}/IPGW-Meta.app"
   else
     if [[ "$GOARCH" != "amd64" ]]; then
       echo "Linux Desktop GUI prebuilt package currently targets amd64." >&2
@@ -272,8 +493,9 @@ install_gui() {
 
     if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1 && \
        ((BIN_DIR_EXPLICIT == 0)) && has_checksum_asset "$deb_archive"; then
+      # A user-level copy counts as well because the package replaces it below.
+      remember_running_gui /usr/bin/ipgw-gui "${BIN_DIR}/ipgw-gui"
       download_and_verify "$deb_archive"
-      pkill -x ipgw-gui >/dev/null 2>&1 || true
       echo "Installing ${deb_archive} via apt-get (includes runtime dependencies & AppArmor profile)..."
       run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${TMP_DIR}/${deb_archive}"
 
@@ -310,10 +532,11 @@ install_gui() {
         echo "Updated autostart entry ${autostart_file} to launch /usr/bin/ipgw-gui."
       fi
       echo "Installed ipgw-gui package to /usr/bin/ipgw-gui (with desktop entry, icon & AppArmor profile)."
+      restart_gui /usr/bin/ipgw-gui
     else
       local archive="ipgw-gui-linux-amd64.tar.gz"
+      remember_running_gui "${BIN_DIR}/ipgw-gui"
       download_and_verify "$archive"
-      pkill -x ipgw-gui >/dev/null 2>&1 || true
       mkdir -p "$TMP_DIR/gui" "$BIN_DIR" \
         "${data_home}/applications" \
         "${data_home}/icons/hicolor/256x256/apps"
@@ -343,6 +566,7 @@ install_gui() {
         echo "User-level binaries under ${BIN_DIR} may fail to start WebKitGTK's bwrap sandbox." >&2
         echo "Re-run install-ui.sh without --bin-dir to install the .deb package with an AppArmor profile." >&2
       fi
+      restart_gui "${BIN_DIR}/ipgw-gui"
     fi
   fi
 }

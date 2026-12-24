@@ -78,6 +78,7 @@ Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，�
   ```
   - Debian / Ubuntu 桌面环境（未显式传 `--bin-dir` 时）默认下载校验 `ipgw-gui-linux-amd64.deb` 并通过 `apt-get install` 安装至 `/usr/bin/ipgw-gui`，自动补齐 GTK4 / WebKitGTK 运行时依赖并写入 `/etc/apparmor.d/ipgw-gui`（适配 Ubuntu 24.04+ 默认 AppArmor 非特权 `userns` 限制），同时自动清理可能遮蔽应用菜单的旧用户级 `~/.local/share/applications/ipgw-meta.desktop` 与 `~/.local/bin/ipgw-gui` 残留；`--uninstall` 同步支持卸载 `ipgw-gui` `.deb` 包。
   - 非 Debian 发行版、显式传 `--bin-dir` 或安装历史不含 `.deb` 的旧版标签时回退为 `.tar.gz` 用户级安装。
+  - 升级时，原先在当前桌面会话运行的客户端会在安装成功后自动重启。`--launch` 与 `--no-launch` 可改变此行为，详见[升级时重启客户端](../operations/ui-install.md#linux-与-macos-升级时重启客户端)。
 
 ### Linux 托盘快控
 
