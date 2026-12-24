@@ -33,8 +33,11 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
     && chmod 755 /usr/local/bin/docker-entrypoint.sh
 
 WORKDIR /data
+# PUID usually has no passwd entry here, so su-exec sets HOME to "/". Keep the
+# per-user config base, which holds the reconnect locks, on the writable volume.
 ENV IPGW_RUNTIME=docker \
     IPGW_CONFIG=/data/config.yaml \
+    XDG_CONFIG_HOME=/data/.config \
     IPGW_WEB_LISTEN=0.0.0.0:19234 \
     PUID=1000 \
     PGID=1000

@@ -99,6 +99,7 @@ Edge 视口采用桌面 1328 × 728、托盘 332 × 360、手机 390 × 844，�
 | `--clickjacking-protection` | `IPGW_WEB_CLICKJACKING_PROTECTION` | `true` | 是否输出 `X-Frame-Options: DENY` 与 CSP `frame-ancestors 'none'` |
 | — | `IPGW_WEB_PORT` | `19234` | Docker 镜像与 Compose 端口变量（同时用于容器健康检查） |
 | — | `PUID` / `PGID` | `1000` / `1000` | Docker 镜像运行 UID/GID（禁止为 `0`），启动时自动修正 `/data` 属主与 `0700` 权限后降权运行 |
+| — | `XDG_CONFIG_HOME` | `/data/.config` | Docker 镜像内当前用户的配置根目录，保活锁位于其下的 `ipgw-meta-locks`，与 `IPGW_CONFIG` 位置无关 |
 | `--keepalive` | — | `false` | 启动时自动开启后台自动重连 |
 | `--keepalive-profile` | — | 默认 Profile | 自动重连目标配置名 |
 | `--keepalive-interval` | — | `60` | 网关 `Status()` 探测间隔（秒，最小 `15`） |
@@ -153,6 +154,7 @@ docker run -d --name ipgw-web \
 1. **勿直接粘贴 `$(openssl rand -hex 24)`**：图形化 Compose 界面不会执行 shell 命令替换，请先在终端生成随机字符串再粘贴真实值。修改后重建容器。
 2. **`/data` 权限自动修正与兜底**：容器入口脚本会按 `PUID`/`PGID`（默认 `1000:1000`，拒绝 `0`）自动对 `/data` 执行 `chown` + `chmod 700` 再降权运行。若使用旧版镜像或显式 `--user` 触发 `open config: config directory is not owned by the current user`，可在容器 `root` 终端执行 `chown -R 1000:1000 /data && chmod 700 /data`（旧版 `0.1.0-beta.3` 为 `chown -R ipgw:ipgw /data && chmod 700 /data`）。
 3. **Docker 容器无系统钥匙串（`keyring`）**：无头容器内不支持 `keyring`，新增 Profile 请选 **`file`**（自动存为 `/data/secrets/` 下 `0600` 权限受限文件）或 **`env`**（通过环境变量托管）。
+4. **规则均显示「无法取得保活锁」**：`0.2.0-beta` 至 `0.2.3-beta` 镜像降权后没有可写的锁目录。更新到包含修复的镜像，或在 `environment` 中设置 `XDG_CONFIG_HOME: /data/.config` 并重建容器。
 
 ### 反向代理与 NAS 远程访问配置（极空间 / 群晖 / Nginx Proxy Manager / Caddy）
 

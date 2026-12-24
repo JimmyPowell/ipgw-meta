@@ -93,6 +93,7 @@ docker compose pull && docker compose up -d
 | `IPGW_WEB_CLICKJACKING_PROTECTION` | `true` | 发送 `X-Frame-Options: DENY` 和 CSP `frame-ancestors 'none'`。确需通过 NAS 门户的 iframe 嵌入时可设为 `false`。 |
 | `IPGW_WEB_CONFIG` | `/data/ipgw-web.yaml` | WebUI 非秘密服务端配置路径。 |
 | `PUID` / `PGID` | `1000` / `1000` | 主进程运行 UID/GID（禁止设为 `0`）；启动时自动收紧 `/data` 属主与 `0700` 权限后降权运行 |
+| `XDG_CONFIG_HOME` | `/data/.config` | 当前用户的配置根目录，自动重连的保活锁位于其下的 `ipgw-meta-locks`。改到其他位置时须可由运行用户写入，并支持文件锁 |
 | `IPGW_PASSWORD` | 无 | 可选，用于 `env` 凭据托管模式（也可自定义其他变量名） |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
 
@@ -112,7 +113,10 @@ docker compose pull && docker compose up -d
   ```
   （旧版 `0.1.0-beta.3` 可执行 `chown -R ipgw:ipgw /data && chmod 700 /data`。）
 
-### 3. Docker 容器无系统钥匙串（`keyring`）
+### 3. 自动重连规则显示「无法取得保活锁」
+`0.2.0-beta` 至 `0.2.3-beta` 镜像未设置可写的锁目录，降权运行后规则会全部暂停。可更新到包含修复的镜像，或在 Compose 的 `environment` 中加入 `XDG_CONFIG_HOME: /data/.config` 并重建容器。仍有提示时，检查 `/data` 所在文件系统是否支持文件锁。
+
+### 4. Docker 容器无系统钥匙串（`keyring`）
 容器新增账号默认使用「每次输入」，仅保存账号及偏好。需要自动重连或自动同步时，另选以下来源并明确选择统一身份认证密码（CAS）。
 
 - **受限文件**（`file`）保存在服务端 `/data/secrets/`，权限为 `0600`，内容未加密。
@@ -120,7 +124,7 @@ docker compose pull && docker compose up -d
 
 在「设置与安全 → 账单与历史」中按账号选择持久保存类别和期限，再按需授权自动同步。两项默认关闭。仅关闭同步会保留历史。历史保存在服务端的 `/data` 数据卷中，未加密，同一实例的管理员可以查看。请限制目录访问权限并妥善保管导出的 ZIP。容器停止期间不会同步。
 
-### 4. 局域网明文 HTTP 凭据写保护
+### 5. 局域网明文 HTTP 凭据写保护
 通过 HTTPS 反向代理访问远程 WebUI。对于非回环明文 HTTP，服务会拒绝通过网页表单写入凭据。
 
 ---
