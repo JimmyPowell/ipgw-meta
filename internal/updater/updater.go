@@ -44,6 +44,9 @@ var (
 	// The remaining errors describe this computer, so another download cannot fix them.
 	ErrUnsafeLayout  = errors.New("refusing CLI self-update")
 	ErrInstallFailed = errors.New("the update could not be installed on this computer")
+	// ErrStateUnconfirmed accompanies another error once files may have changed
+	// and a complete rollback is not known. The previous version may be gone.
+	ErrStateUnconfirmed = errors.New("the installed version could not be confirmed after the failure")
 )
 
 type Options struct {
@@ -270,8 +273,7 @@ func (c *Client) Apply(ctx context.Context, check CheckResult) (ApplyResult, err
 	if layout != nil && check.installerURL == "" {
 		return ApplyResult{}, ErrAssetNotFound
 	}
-	targets := updateTargets(layout, resolvedExe, c.opts.GOOS)
-	if err := checkWritable(targets); err != nil {
+	if err := checkWritable(layout, resolvedExe); err != nil {
 		return ApplyResult{}, err
 	}
 
@@ -335,7 +337,7 @@ func (c *Client) Apply(ctx context.Context, check CheckResult) (ApplyResult, err
 			return ApplyResult{}, ErrChecksumMismatch
 		}
 		if err := runOfflineInstaller(ctx, c.opts.GOOS, scriptPath, archivePath, actualHash, check.LatestVersion, *layout); err != nil {
-			return ApplyResult{}, applyError(ctx, err, targets)
+			return ApplyResult{}, applyError(ctx, err, layout, resolvedExe)
 		}
 		return ApplyResult{
 			Outcome:        "updated",
@@ -364,7 +366,7 @@ func (c *Client) Apply(ctx context.Context, check CheckResult) (ApplyResult, err
 	}
 	updatedCount, err := applyStandaloneDirectory(filepath.Dir(resolvedExe), stageDir, c.opts.GOOS, c.opts.FailAfterEntry, recheckStandalone)
 	if err != nil {
-		return ApplyResult{}, applyError(ctx, err, targets)
+		return ApplyResult{}, applyError(ctx, err, nil, resolvedExe)
 	}
 	return ApplyResult{
 		Outcome:        "updated",

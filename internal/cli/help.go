@@ -245,7 +245,7 @@ func (r commandRuntime) printMetaCommandHelp(topic string) {
 			{Left: "ipgw-meta update", Right: "交互确认并原子更新"},
 			{Left: "ipgw-meta update -y --json", Right: "无人值守更新并以 JSON 输出结果"},
 		})
-		_, _ = fmt.Fprintln(w, "\n下载前会检查安装目录和命令入口目录的写入权限。系统级安装请由管理员用 sudo 运行同一入口，以保留原路径。")
+		_, _ = fmt.Fprintln(w, "\n下载前会检查安装目录和命令入口目录的写入权限。系统级安装请由管理员核对这两处目录后，按原路径更新。")
 		return
 	}
 

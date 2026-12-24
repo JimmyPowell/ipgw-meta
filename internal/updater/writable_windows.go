@@ -12,5 +12,3 @@ func directoryWritable(dir string) bool {
 	_ = os.Remove(probe.Name())
 	return true
 }
-
-func systemOwned(string) bool { return false }

@@ -195,15 +195,16 @@ func (r commandRuntime) updateFailure(err error) int {
 	}
 	exit := r.render.failureWithDetails("update", mapped, details)
 	if r.render.mode == outputHuman {
-		for _, line := range updateAdvice(details.UpdateReason, denied) {
+		for _, line := range updateAdvice(details.UpdateReason, denied, errors.Is(err, updater.ErrStateUnconfirmed)) {
 			_, _ = fmt.Fprintln(r.render.err, line)
 		}
 	}
 	return exit
 }
 
-func updateAdvice(reason string, denied *updater.NotWritableError) []string {
-	const manual = "https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/operations/offline-install.md"
+func updateAdvice(reason string, denied *updater.NotWritableError, unconfirmed bool) []string {
+	const manual = "参考 https://github.com/UnbalancedCat/ipgw-meta/blob/main/docs/operations/offline-install.md"
+	var lines []string
 	switch reason {
 	case updateNotWritable:
 		place := map[updater.UpdateTarget]string{
@@ -213,28 +214,44 @@ func updateAdvice(reason string, denied *updater.NotWritableError) []string {
 		if place == "" {
 			place = "程序所在目录"
 		}
-		lines := []string{"当前用户无法写入" + place + " " + shellQuote(denied.Dir) + "，更新需要该目录的写入权限。已安装的版本未改动。"}
-		switch {
-		case denied.SystemOwned:
-			lines = append(lines, "这是系统级安装。请由管理员执行以下命令，保留原安装路径：", "  sudo "+shellQuote(denied.Command)+" update")
-		case runtime.GOOS == "windows":
-			lines = append(lines, "请核对该目录的权限。若由管理员安装，请在管理员 PowerShell 中重新运行更新。")
-		default:
-			lines = append(lines, "请核对该目录的属主和权限，或由安装时使用的用户执行更新。")
+		first := "当前用户无法写入" + place + " " + shellQuote(denied.Dir) + "，更新需要该目录的写入权限。"
+		if !unconfirmed {
+			first += "已安装的版本未改动。"
 		}
-		return lines
+		lines = append(lines, first, notWritableAdvice(denied))
 	case updateUnsafeLayout:
-		return []string{"无法确认当前安装的目录归属，更新未执行。请使用原来的目录参数运行官方安装器。", "参考 " + manual}
+		lines = append(lines, "无法确认当前安装的目录归属，更新未执行。请使用原来的目录参数运行官方安装器。", manual)
 	case updateInstallFailed:
-		return []string{"更新在本机安装阶段失败，与网络无关。请检查磁盘空间和安装目录，或用官方安装器离线安装查看具体原因。", "参考 " + manual}
+		lines = append(lines, "更新在本机安装阶段失败，与网络无关。请检查磁盘空间和安装目录，或用官方安装器离线安装查看具体原因。")
+		if !unconfirmed {
+			lines = append(lines, manual)
+		}
 	case updateVerification:
-		return []string{"发布文件不完整或未通过校验，更新未执行。请稍后重试，反复出现时到项目 Issues 反馈。"}
+		lines = append(lines, "发布文件不完整或未通过校验，更新未执行。请稍后重试，反复出现时到项目 Issues 反馈。")
 	}
-	return nil
+	if unconfirmed {
+		lines = append(lines,
+			"更新在安装阶段中断，无法确认原版本是否已完整恢复。请分别运行 ipgw -V、ipgw-meta -V 和 ipgw-legacy -V，核对当前版本和三个入口是否一致。",
+			"若不一致或无法运行，请保留安装目录中的恢复文件，不要手动删除。"+manual)
+	}
+	return lines
 }
 
-// shellQuote keeps ordinary paths readable. Other paths can be pasted into a
-// POSIX shell, and control characters cannot affect the terminal.
+// notWritableAdvice never suggests a command to run with more privileges. One
+// directory cannot show that the whole installation belongs to an administrator.
+func notWritableAdvice(denied *updater.NotWritableError) string {
+	check := "请核对该目录的属主和权限"
+	if denied.InstallRoot != "" {
+		check = "请核对安装目录 " + shellQuote(denied.InstallRoot) + " 和命令入口目录 " + shellQuote(denied.BinDir) + " 的属主和权限"
+	}
+	if runtime.GOOS == "windows" {
+		return check + "。若由管理员安装，请由管理员确认归属后，在管理员 PowerShell 中按原路径更新。"
+	}
+	return check + "，由安装时使用的用户更新。若由管理员安装，请由管理员确认归属后按原路径更新。"
+}
+
+// shellQuote keeps ordinary paths readable. Other paths can be pasted into the
+// platform's shell, and control characters cannot affect the terminal.
 func shellQuote(path string) string {
 	plain := strings.IndexFunc(path, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(`/\:._-+@`, r)

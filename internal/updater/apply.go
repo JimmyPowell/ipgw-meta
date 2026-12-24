@@ -41,9 +41,43 @@ func runOfflineInstaller(ctx context.Context, goos, scriptPath, archivePath, bun
 	cmd.Env = env
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("offline installer failed: %w (%s)", err, strings.TrimSpace(string(output)))
+		err = fmt.Errorf("offline installer failed: %w (%s)", err, strings.TrimSpace(string(output)))
+		if cmd.Process != nil {
+			// The exit status does not tell a complete rollback from a partial one,
+			// nor from a committed update whose cleanup failed.
+			err = errors.Join(err, ErrStateUnconfirmed)
+		}
+		return err
 	}
 	return nil
+}
+
+type plannedEntry struct {
+	name     string
+	target   string
+	staged   string
+	backup   string
+	hadOld   bool
+	swapped  bool
+	backedUp bool
+}
+
+// restoreEntries undoes replaced entries in reverse order. It reports whether
+// every entry is back in its previous state.
+func restoreEntries(plans []plannedEntry) bool {
+	complete := true
+	for i := len(plans) - 1; i >= 0; i-- {
+		p := &plans[i]
+		var err error
+		if p.swapped {
+			err = os.Remove(p.target)
+		}
+		if p.backedUp {
+			err = os.Rename(p.backup, p.target)
+		}
+		complete = complete && err == nil
+	}
+	return complete
 }
 
 // applyStandaloneDirectory atomically replaces all three sibling binaries in
@@ -74,17 +108,7 @@ func applyStandaloneDirectory(targetDir, stageDir, goos string, failAfterEntry i
 	nonce := hex.EncodeToString(nonceBytes)
 
 	names := expectedBinaryNames(goos)
-	type planned struct {
-		name     string
-		target   string
-		staged   string
-		backup   string
-		hadOld   bool
-		swapped  bool
-		backedUp bool
-	}
-
-	plans := make([]planned, 0, len(names))
+	plans := make([]plannedEntry, 0, len(names))
 	for _, name := range names {
 		target := filepath.Join(targetDir, name)
 		hadOld := false
@@ -98,7 +122,7 @@ func applyStandaloneDirectory(targetDir, stageDir, goos string, failAfterEntry i
 		}
 		staged := filepath.Join(targetDir, "."+name+".new."+nonce)
 		backup := filepath.Join(targetDir, "."+name+".old."+nonce)
-		plans = append(plans, planned{
+		plans = append(plans, plannedEntry{
 			name:   name,
 			target: target,
 			staged: staged,
@@ -121,36 +145,28 @@ func applyStandaloneDirectory(targetDir, stageDir, goos string, failAfterEntry i
 		}
 	}
 
-	rollback := func() {
-		for i := len(plans) - 1; i >= 0; i-- {
-			p := &plans[i]
-			if p.swapped {
-				_ = os.Remove(p.target)
-			}
-			if p.backedUp {
-				_ = os.Rename(p.backup, p.target)
-			}
+	rollback := func(cause error) error {
+		if !restoreEntries(plans) {
+			cause = errors.Join(cause, ErrStateUnconfirmed)
 		}
 		cleanupStaged()
+		return cause
 	}
 
 	// Phase 2: move existing binaries to backups, then move staged binaries into place.
 	for i := range plans {
 		p := &plans[i]
 		if failAfterEntry > 0 && i == failAfterEntry {
-			rollback()
-			return 0, errors.New("injected update failure")
+			return 0, rollback(errors.New("injected update failure"))
 		}
 		if p.hadOld {
 			if err := os.Rename(p.target, p.backup); err != nil {
-				rollback()
-				return 0, fmtSafeErr("backup existing binary", err)
+				return 0, rollback(fmtSafeErr("backup existing binary", err))
 			}
 			p.backedUp = true
 		}
 		if err := os.Rename(p.staged, p.target); err != nil {
-			rollback()
-			return 0, fmtSafeErr("activate new binary", err)
+			return 0, rollback(fmtSafeErr("activate new binary", err))
 		}
 		p.swapped = true
 	}

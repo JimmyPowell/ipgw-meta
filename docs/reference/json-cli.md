@@ -149,7 +149,7 @@ v1.8 起：
 | `install_failed` | `internal` / 1 | 文件已通过校验，但在本机安装失败 |
 | `verification_failed` | `protocol_changed` / 6 | 发布文件不完整或未通过校验 |
 
-以上情况的 `retryable` 均为 `false`。下载失败仍为 `network`（3）且 `retryable=true`，用户取消为 130。
+以上情况的 `retryable` 均为 `false`。`not_writable` 和 `install_failed` 也可能出现在安装阶段，不能据此认定原版本未改动，请核对三个入口的版本。下载失败仍为 `network`（3）且 `retryable=true`，用户取消为 130。
 
 ## 前台保活锁
 

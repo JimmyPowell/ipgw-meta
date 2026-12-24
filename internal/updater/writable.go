@@ -16,14 +16,13 @@ const (
 )
 
 // NotWritableError reports a directory that the current user cannot modify.
-// Dir and Command contain local paths. Show them only to the local user.
+// The directories are local paths. Show them only to the local user.
 type NotWritableError struct {
 	Target UpdateTarget
 	Dir    string
-	// SystemOwned reports that the directory belongs to the system administrator.
-	SystemOwned bool
-	// Command is an entry of this installation. Updating with it keeps the same paths.
-	Command string
+	// InstallRoot and BinDir are set for an installer layout. They can have
+	// different owners, so both need a check before someone else updates them.
+	InstallRoot, BinDir string
 }
 
 func (e *NotWritableError) Error() string {
@@ -31,46 +30,51 @@ func (e *NotWritableError) Error() string {
 }
 
 type updateTarget struct {
-	kind    UpdateTarget
-	dir     string
-	command string
+	kind UpdateTarget
+	dir  string
 }
 
 // updateTargets lists the directories in the order the installer checks them.
-func updateTargets(layout *installerLayout, resolvedExe, goos string) []updateTarget {
+func updateTargets(layout *installerLayout, resolvedExe string) []updateTarget {
 	if layout == nil {
-		return []updateTarget{{TargetProgramDir, filepath.Dir(resolvedExe), resolvedExe}}
+		return []updateTarget{{TargetProgramDir, filepath.Dir(resolvedExe)}}
 	}
-	command := filepath.Join(layout.binDir, expectedBinaryNames(goos)[1])
 	return []updateTarget{
-		{TargetInstallRoot, layout.installRoot, command},
-		{TargetInstallRoot, filepath.Join(layout.installRoot, "versions"), command},
-		{TargetBinDir, layout.binDir, command},
+		{TargetInstallRoot, layout.installRoot},
+		{TargetInstallRoot, filepath.Join(layout.installRoot, "versions")},
+		{TargetBinDir, layout.binDir},
 	}
 }
 
-func checkWritable(targets []updateTarget) error {
-	for _, target := range targets {
-		if !directoryWritable(target.dir) {
-			return &NotWritableError{
-				Target: target.kind, Dir: target.dir, Command: target.command,
-				SystemOwned: systemOwned(target.dir),
-			}
+func checkWritable(layout *installerLayout, resolvedExe string) error {
+	for _, target := range updateTargets(layout, resolvedExe) {
+		if directoryWritable(target.dir) {
+			continue
 		}
+		denied := &NotWritableError{Target: target.kind, Dir: target.dir}
+		if layout != nil {
+			denied.InstallRoot, denied.BinDir = layout.installRoot, layout.binDir
+		}
+		return denied
 	}
 	return nil
 }
 
 // applyError classifies a failure after the verified files were ready. The
 // directories are checked again because their permissions may have changed
-// since the check before the download.
-func applyError(ctx context.Context, err error, targets []updateTarget) error {
+// since the check before the download. ErrStateUnconfirmed is kept, because the
+// same permission problem can also interrupt a rollback.
+func applyError(ctx context.Context, err error, layout *installerLayout, resolvedExe string) error {
+	result := installError(ctx, err)
 	if ctx.Err() == nil {
-		if denied := checkWritable(targets); denied != nil {
-			return denied
+		if denied := checkWritable(layout, resolvedExe); denied != nil {
+			result = denied
 		}
 	}
-	return installError(ctx, err)
+	if errors.Is(err, ErrStateUnconfirmed) && !errors.Is(result, ErrStateUnconfirmed) {
+		result = errors.Join(result, ErrStateUnconfirmed)
+	}
+	return result
 }
 
 // installError marks a local failure, unless the user canceled the update or

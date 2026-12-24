@@ -110,10 +110,6 @@ IPGW Key 可用于网关登录和 [CLI 前台保活](/guides/network-and-reconne
 
 重新打开终端，对比 `ipgw -V` 和 `ipgw-meta -V`。如果只有前者仍是旧版，Windows 用 `Get-Command ipgw -All`，Linux 或 macOS 用 `command -v ipgw` 检查实际运行的程序。按[升级后仍显示旧版本](/getting-started/cli/#升级后仍显示旧版本)调整 `PATH`，保留旧配置。`ipgw mode set` 只能选择启动模式，无法改变终端查找程序的顺序。
 
-### 更新下载到 100% 后为什么提示 `network request failed`？
-
-如果 CLI 安装在 `/usr/local` 等系统目录，常见原因是当前用户没有写入权限。`v1.9.6` 及更早版本会把它显示为网络失败，`-y` 也只跳过确认。用 `ls -ld /usr/local/lib/ipgw-meta /usr/local/bin` 查看目录属主，再由管理员运行 `sudo /usr/local/bin/ipgw-meta update`，原路径保持不变。自定义安装请换成实际目录。见[系统级安装的更新](/cli/update/#系统级安装)。
-
 ### ipgw、ipgw-meta、ipgw-legacy 三个命令怎么选？
 
 日常操作和新脚本优先用 `ipgw-meta`，直接运行会进行只读状态查询或显示帮助。要延续旧版 `info`、`kick` 等用法可选 `ipgw-legacy`，它在无参数时会尝试登录。想用短命令时用 `ipgw`，运行 `ipgw mode` 可确认它指向哪个入口，`ipgw help mode` 或 `ipgw mode --help` 可查看模式优先级。查看[三个 CLI 入口](/getting-started/cli/#选哪个命令)。

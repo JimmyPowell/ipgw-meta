@@ -83,22 +83,24 @@ func denyWrites(t *testing.T, dir string) {
 
 func TestUpdateChecksPermissionsBeforeDownload(t *testing.T) {
 	server := newReleaseServer(t, "exit 99\n")
-	managed := func(pick func(managedLayoutFixture) string) func(*testing.T) (string, string, string) {
-		return func(t *testing.T) (string, string, string) {
+	var root, bin string // of the current managed layout
+	managed := func(pick func(managedLayoutFixture) string) func(*testing.T) (string, string) {
+		return func(t *testing.T) (string, string) {
 			f := newManagedLayout(t, false)
 			f.mark(t)
-			return filepath.Join(f.bin, "ipgw-meta"), pick(f), filepath.Join(f.bin, "ipgw-meta")
+			root, bin = f.root, f.bin
+			return filepath.Join(f.bin, "ipgw-meta"), pick(f)
 		}
 	}
 	for _, tc := range []struct {
 		name   string
 		target UpdateTarget
-		setup  func(*testing.T) (executable, denied, command string)
+		setup  func(*testing.T) (executable, denied string)
 	}{
 		{"install root", TargetInstallRoot, managed(func(f managedLayoutFixture) string { return f.root })},
 		{"versions", TargetInstallRoot, managed(func(f managedLayoutFixture) string { return filepath.Join(f.root, "versions") })},
 		{"command entries", TargetBinDir, managed(func(f managedLayoutFixture) string { return f.bin })},
-		{"standalone", TargetProgramDir, func(t *testing.T) (string, string, string) {
+		{"standalone", TargetProgramDir, func(t *testing.T) (string, string) {
 			dir, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
@@ -107,11 +109,12 @@ func TestUpdateChecksPermissionsBeforeDownload(t *testing.T) {
 			if err := os.WriteFile(exe, []byte("OLD"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			return exe, dir, exe
+			return exe, dir
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			exe, dir, command := tc.setup(t)
+			root, bin = "", ""
+			exe, dir := tc.setup(t)
 			before, err := os.ReadFile(exe)
 			if err != nil {
 				t.Fatal(err)
@@ -119,10 +122,12 @@ func TestUpdateChecksPermissionsBeforeDownload(t *testing.T) {
 			denyWrites(t, dir)
 			server.downloads = nil
 			var denied *NotWritableError
-			if err := server.update(t, t.Context(), exe); !errors.As(err, &denied) {
+			err = server.update(t, t.Context(), exe)
+			if !errors.As(err, &denied) {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			if denied.Target != tc.target || denied.Dir != dir || denied.Command != command || denied.SystemOwned {
+			if denied.Target != tc.target || denied.Dir != dir || denied.InstallRoot != root || denied.BinDir != bin ||
+				errors.Is(err, ErrStateUnconfirmed) {
 				t.Fatalf("unexpected details: %#v", denied)
 			}
 			if strings.Contains(denied.Error(), dir) {
@@ -143,10 +148,12 @@ func TestUpdateClassifiesInstallerFailures(t *testing.T) {
 		name, script string
 		check        func(error) bool
 	}{
-		{"local failure", "echo 'secret /home/user' >&2; exit 1\n", func(err error) bool { return errors.Is(err, ErrInstallFailed) }},
+		{"local failure", "echo 'secret /home/user' >&2; exit 1\n", func(err error) bool {
+			return errors.Is(err, ErrInstallFailed) && errors.Is(err, ErrStateUnconfirmed)
+		}},
 		{"permissions changed after the check", `while (($#)); do [ "$1" = --bin-dir ] && chmod 555 "$2"; shift; done; exit 1` + "\n", func(err error) bool {
 			var denied *NotWritableError
-			return errors.As(err, &denied) && denied.Target == TargetBinDir
+			return errors.As(err, &denied) && denied.Target == TargetBinDir && errors.Is(err, ErrStateUnconfirmed)
 		}},
 		{"success", "exit 0\n", func(err error) bool { return err == nil }},
 	} {
@@ -195,7 +202,7 @@ func TestUpdateKeepsNetworkAndCancellationErrors(t *testing.T) {
 	}()
 	defer cancel()
 	err = newReleaseServer(t, "touch '"+started+"'; exec sleep 30\n").update(t, ctx, exe)
-	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrInstallFailed) {
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrInstallFailed) || !errors.Is(err, ErrStateUnconfirmed) {
 		t.Fatalf("a canceled installer must stay a cancellation: %v", err)
 	}
 }
